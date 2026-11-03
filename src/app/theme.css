@@ -1,0 +1,134 @@
+/* Color roles retain each original light color as a fallback in component CSS. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111216;
+  --surface: #1b1d23;
+  --ink: #f3eff5;
+  --muted: #bdb5c5;
+  --line: #393c46;
+  --deep: #15161b;
+  --lime: #ff9864;
+  --green: #ff9864;
+  --accent-ink: #ffad82;
+  --focus: #ffad82;
+  --theme-ink: #f3eff5;
+  --theme-muted: #bdb5c5;
+  --theme-faint: #d3cbdc;
+  --theme-surface: #1b1d23;
+  --theme-soft: #202229;
+  --theme-raised: #292c35;
+  --theme-neutral: #363a45;
+  --theme-glass: #1b1d23f5;
+  --theme-border: #454955;
+  --theme-warm-border: #79533d;
+  --theme-accent: #ffad82;
+  --theme-danger: #f6aaa5;
+  --theme-success: #96d8ad;
+  --theme-blue: #a6c8fb;
+  --theme-violet: #cbb4f5;
+  --theme-accent-soft: #35261f;
+  --theme-danger-soft: #3c2529;
+  --theme-success-soft: #20352d;
+  --theme-blue-soft: #233044;
+  --theme-violet-soft: #30283e;
+  background: var(--bg);
+  color: var(--ink);
+}
+html[data-theme="dark"] body {
+  background: var(--bg);
+  color: var(--ink);
+}
+html[data-theme="dark"] :is(input, select, textarea) {
+  color-scheme: dark;
+}
+html[data-theme="dark"] option {
+  background: var(--surface);
+  color: var(--ink);
+}
+html[data-theme="dark"] :is(input, textarea)::placeholder {
+  color: #a99fb3;
+}
+html[data-theme="dark"] :is(.btn.primary, .btn.lime) {
+  background: #ff9864;
+  color: #251a15;
+  border-color: #ff9864;
+}
+html[data-theme="dark"] :is(.btn.primary, .btn.lime):hover {
+  background: #ffae84;
+  color: #251a15;
+}
+html[data-theme="dark"] .sidebar nav button.active {
+  color: #251a15;
+}
+html[data-theme="dark"] .sidebar nav button.active svg {
+  color: #251a15;
+}
+html[data-theme="dark"] select:not(.set-type-select):not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23c8c0d0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-size: 14px 14px;
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+html[data-theme="dark"] .workout-number > select {
+  background-image: none;
+}
+html[data-theme="dark"] :is(button, a, input, select, textarea):focus-visible {
+  outline-color: #ffad82;
+}
+html[data-theme="dark"] :is(input, select, textarea):focus {
+  border-color: #ff9864;
+  box-shadow: 0 0 0 3px #ff986428;
+}
+html[data-theme="dark"] .muscle-map svg > g:first-child {
+  fill: #22252d;
+  stroke: #61606d;
+}
+html[data-theme="dark"] .muscle-map svg > g:last-child {
+  stroke: #64616e;
+}
+html[data-theme="dark"] .muscle-map-region[fill="#e8e5e9"] {
+  fill: #393a46;
+}
+html[data-theme="dark"] .muscle-map-region[fill="#fff1e7"] {
+  fill: #724931;
+}
+html[data-theme="dark"] .muscle-map-region {
+  stroke: #191b21;
+}
+html[data-theme="dark"] .muscle-map-region[aria-pressed="true"] {
+  stroke: #ffe0c8;
+}
+html[data-theme="dark"] .muscle-map-region[fill="#f0c7ae"] {
+  fill: #a26c4d;
+}
+html[data-theme="dark"] .muscle-map-region[fill="#e29871"] {
+  fill: #db956b;
+}
+html[data-theme="dark"] .muscle-map-region[fill="#c35c30"] {
+  fill: #ff9864;
+}
+html[data-theme="dark"] .radar-node {
+  stroke: #1b1d23;
+}
+html[data-theme="dark"] .radar-region[aria-pressed="true"] .radar-node {
+  fill: #1b1d23;
+}
+html[data-theme="dark"] .balance-visual {
+  background: radial-gradient(ellipse at 50% 48%, #35251e, #1c1e24 75%);
+}
+html[data-theme="dark"] .line-chart text {
+  fill: var(--muted);
+}
+html[data-theme="dark"] .goal-ring circle:first-child {
+  stroke: #383b45;
+}
+html[data-theme="dark"] .theme-options button[aria-pressed="true"] {
+  border-color: #ff9864;
+  color: #ffad82;
+}
+html[data-theme="dark"] dialog::backdrop {
+  background: #000a;
+}

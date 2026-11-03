@@ -1,0 +1,118 @@
+.day-assignment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  margin: 12px 0 18px;
+  align-items: end;
+}
+.day-assignment label {
+  margin: 0;
+  font-size: 12px;
+}
+.day-assignment select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+}
+.day-assignment-actions {
+  display: flex;
+  gap: 8px;
+}
+.day-assignment-actions .btn {
+  min-height: 44px;
+}
+.day-assignment > small {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.day-section-title {
+  font-size: 13px;
+  margin: 18px 0 4px;
+}
+.day-history-hint {
+  margin: 8px 0 18px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.day-plan-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--theme-success-soft, #eff7ee);
+  color: var(--theme-success, #365a3c);
+  font-size: 12px;
+}
+.day-plan-notice .text-btn {
+  min-height: 44px;
+}
+.day-inactive-sessions {
+  margin: 16px 0;
+  border-block: 1px solid var(--line);
+}
+.day-inactive-sessions > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.day-inactive-sessions > summary::before {
+  content: "+";
+  font-size: 17px;
+}
+.day-inactive-sessions[open] > summary::before {
+  content: "−";
+}
+.inactive-session-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.inactive-session-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.inactive-session-row strong {
+  font-size: 13px;
+  display: block;
+}
+.inactive-session-row small {
+  font-size: 11px;
+  color: var(--muted);
+  display: block;
+}
+.inactive-session-row .text-btn,
+.inactive-session-row .icon-btn {
+  min-height: 44px;
+}
+.planned-session-actions .text-btn {
+  min-height: 44px;
+}
+@media (max-width: 760px) {
+  .day-assignment {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+  .day-assignment-actions > .btn {
+    flex: 1;
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+  .day-assignment select {
+    font-size: 16px;
+  }
+}

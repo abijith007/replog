@@ -1,0 +1,79 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    ".next-qa/types/**/*.ts",
+    ".next-qa/dev/types/**/*.ts",
+    ".next-test/types/**/*.ts",
+    ".next-test/dev/types/**/*.ts",
+    ".next-e2e/types/**/*.ts",
+    ".next-e2e/dev/types/**/*.ts",
+    ".next-build/types/**/*.ts",
+    ".next-build/dev/types/**/*.ts",
+    ".next-audit/types/**/*.ts",
+    ".next-audit/dev/types/**/*.ts",
+    ".next-e2e-prod/types/**/*.ts",
+    ".next-e2e-prod/dev/types/**/*.ts",
+    ".next-preview/types/**/*.ts",
+    ".next-preview/dev/types/**/*.ts",
+    ".next-preview-six/types/**/*.ts",
+    ".next-preview-six/dev/types/**/*.ts",
+    ".next-preview-clean/types/**/*.ts",
+    ".next-preview-clean/dev/types/**/*.ts",
+    ".next-preview-life/types/**/*.ts",
+    ".next-preview-life/dev/types/**/*.ts",
+    ".next-preview-account/types/**/*.ts",
+    ".next-preview-account/dev/types/**/*.ts",
+    ".next-preview-steps/types/**/*.ts",
+    ".next-preview-steps/dev/types/**/*.ts",
+    ".next-preview-lan/types/**/*.ts",
+    ".next-preview-lan/dev/types/**/*.ts",
+    ".next-preview-mobile/types/**/*.ts",
+    ".next-preview-mobile/dev/types/**/*.ts",
+    ".next-preview-navigation/types/**/*.ts",
+    ".next-preview-navigation/dev/types/**/*.ts",
+    ".next-preview-compact/types/**/*.ts",
+    ".next-preview-compact/dev/types/**/*.ts",
+    ".next-preview-tidy/types/**/*.ts",
+    ".next-preview-tidy/dev/types/**/*.ts",
+    ".next-preview-no-sparkles/types/**/*.ts",
+    ".next-preview-no-sparkles/dev/types/**/*.ts",
+    ".next-bottom-nav-20261028/types/**/*.ts",
+    ".next-bottom-nav-20261028/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

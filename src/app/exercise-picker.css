@@ -1,0 +1,156 @@
+/* Keep Safari's focused input at its native size in portrait and landscape. */
+.exercise-picker-modal .filter-row .search-input > input,
+.exercise-picker-modal .filter-row > select {
+  font-size: 16px !important;
+  line-height: 1.5;
+}
+.exercise-picker-modal .search-input > input {
+  min-width: 0;
+  min-height: 48px;
+  -webkit-appearance: none;
+}
+.exercise-picker-modal .search-input > input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+.modal.exercise-picker-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+.exercise-picker-modal .modal-head,
+.exercise-picker-modal .modal-footer {
+  flex-shrink: 0;
+}
+.exercise-picker-modal .modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+}
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+  .modal.exercise-picker-modal[open] {
+    position: fixed;
+    inset: calc(var(--visual-top, 0px) + max(8px, env(safe-area-inset-top))) 8px
+      auto;
+    width: calc(100% - 16px);
+    max-width: 600px;
+    max-height: calc(
+      var(--visual-height, 100dvh) - max(8px, env(safe-area-inset-top)) - 8px
+    );
+    margin: 0 auto;
+    -webkit-text-size-adjust: 100%;
+    overflow: hidden;
+  }
+  .modal.exercise-picker-modal .modal-body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .exercise-picker-modal .picker-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .exercise-picker-modal .filter-row,
+  .exercise-picker-modal .picker-create-footer,
+  .exercise-picker-modal .picker-equipment-note {
+    flex-shrink: 0;
+  }
+  .exercise-picker-modal .filter-row {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .exercise-picker-modal .filter-row .search-input {
+    flex: 1 1 0;
+    padding-inline: 10px;
+    gap: 7px;
+  }
+  .exercise-picker-modal .filter-row > select {
+    flex: 0 0 124px;
+    min-width: 0;
+    width: 124px;
+  }
+  .exercise-picker-modal .picker-selection-tray {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 0;
+  }
+  .exercise-picker-modal .picker-selection-tray > div {
+    width: auto;
+    min-width: 0;
+    justify-content: flex-start;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .exercise-picker-modal .picker-selection-tray > .btn {
+    width: auto;
+    flex-shrink: 0;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .exercise-picker-modal .picker-selection-tray .text-btn {
+    min-width: 44px;
+    padding-inline: 0;
+  }
+  .keyboard-open .exercise-picker-modal .picker-create-footer {
+    display: none;
+  }
+  .exercise-picker-modal .filter-row {
+    top: 0;
+    margin-bottom: 12px;
+  }
+  .keyboard-open .exercise-picker-modal .modal-head {
+    padding: 10px 16px;
+    align-items: center;
+  }
+  .keyboard-open .exercise-picker-modal .modal-head h2 {
+    font-size: 18px;
+    margin: 0;
+  }
+  .keyboard-open .exercise-picker-modal .modal-head p {
+    display: none;
+  }
+  .keyboard-open .exercise-picker-modal .modal-head .icon-btn {
+    margin: 0;
+  }
+  .keyboard-open .exercise-picker-modal .modal-body {
+    padding-block: 10px;
+  }
+  .keyboard-open .exercise-picker-modal .modal-footer {
+    padding: 8px 16px;
+  }
+  .exercise-picker-modal .picker-selection-tray > .btn {
+    min-height: 44px;
+  }
+}
+/* The search wrapper owns its focus ring; the inner input stays borderless. */
+.exercise-picker-modal .filter-row .search-input > input:focus {
+  outline: none;
+  box-shadow: none;
+  border: 0;
+}
+@media (max-height: 500px) and (max-width: 760px),
+  (max-height: 500px) and (hover: none) and (pointer: coarse) {
+  .exercise-picker-modal .modal-head {
+    padding: 8px 14px;
+    align-items: center;
+  }
+  .exercise-picker-modal .modal-head h2 {
+    font-size: 18px;
+    margin: 0;
+  }
+  .exercise-picker-modal .modal-head p,
+  .exercise-picker-modal .picker-create-footer {
+    display: none;
+  }
+  .exercise-picker-modal .modal-head .icon-btn {
+    margin: 0;
+  }
+  .modal.exercise-picker-modal .modal-body {
+    padding-block: 10px;
+  }
+  .exercise-picker-modal .modal-footer {
+    padding: 8px 16px;
+  }
+}

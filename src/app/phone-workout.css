@@ -1,0 +1,212 @@
+/* Stable phone logging controls, native value pickers, and compact completed cards. */
+.workout-toolbar,
+.workout-toolbar-actions {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .workout-unit-control > div:first-child {
+    display: none;
+  }
+}
+.workout-number {
+  position: relative;
+  min-width: 0;
+}
+.workout-number input {
+  width: 100%;
+  padding-right: 19px;
+}
+.workout-number > svg {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.workout-number > select {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 24px;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+.workout-number input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.exercise-accordion-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  min-height: 44px;
+}
+.exercise-accordion-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.workout-exercise [hidden] {
+  display: none !important;
+}
+.set-done-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--theme-success, #39714f);
+  font-size: 12px;
+}
+.exercise-picker-modal .filter-row {
+  position: sticky;
+  top: -1px;
+  z-index: 2;
+  background: var(--theme-surface, white);
+  padding-bottom: 10px;
+}
+.exercise-picker-modal .picker-item {
+  touch-action: manipulation;
+}
+@media (max-width: 760px) {
+  .keyboard-open .workout-sticky-controls {
+    position: sticky;
+  }
+  .keyboard-open .workout-toolbar,
+  .keyboard-open .session-progress {
+    display: none;
+  }
+  /* Font size must survive every more-specific filter and dialog selector. */
+  .modal input,
+  .modal select,
+  .modal textarea,
+  .modal .search-input input,
+  .workout-page input,
+  .workout-page select {
+    font-size: 16px !important;
+  }
+  .modal.exercise-picker-modal[open] {
+    align-self: start;
+    margin-top: max(8px, env(safe-area-inset-top));
+    margin-bottom: auto;
+  }
+  .exercise-picker-modal .modal-body {
+    scroll-behavior: auto;
+    overflow-anchor: none;
+  }
+  .exercise-picker-modal .picker-item {
+    min-height: 64px;
+  }
+  .workout-sticky-controls {
+    top: calc(56px + env(safe-area-inset-top));
+  }
+  .workout-toolbar {
+    gap: 8px;
+  }
+  .workout-toolbar-actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+  .workout-toolbar-actions .add-exercise-top {
+    min-height: 44px;
+    margin-right: auto;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .workout-toolbar-actions .focus-toggle span,
+  .workout-toolbar-actions .save-close span {
+    display: none !important;
+  }
+  .workout-toolbar-actions .focus-toggle,
+  .workout-toolbar-actions .save-close {
+    width: 44px;
+    min-width: 44px;
+    padding: 10px;
+  }
+  .workout-number > select {
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+  }
+  .workout-number input {
+    min-width: 0;
+    padding-right: 16px;
+  }
+  .workout-exercise .exercise-title {
+    min-width: 0;
+  }
+  .exercise-accordion-toggle {
+    font-size: 17px;
+  }
+  .exercise-accordion-toggle > svg {
+    flex-shrink: 0;
+  }
+  .workout-sticky-controls .form-error {
+    margin: 6px 0;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+}
+/* A filled row communicates completion without spending a column on checkmarks. */
+.workout-page .set-row > .set-type-select {
+  appearance: none;
+  background-image: none;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  text-align: center;
+  text-align-last: center;
+  font-variant-numeric: tabular-nums;
+  align-self: stretch;
+}
+.workout-page .set-table-head,
+.workout-page .set-row {
+  grid-template-columns:
+    42px minmax(55px, 1fr) minmax(70px, 1.2fr) minmax(50px, 1fr)
+    28px;
+  gap: 10px;
+}
+@media (min-width: 1100px) {
+  .workout-page,
+  .workout-edit-page {
+    max-width: 720px;
+    margin-inline: auto;
+  }
+  .workout-page .set-table-head,
+  .workout-page .set-row {
+    grid-template-columns: 40px 104px 132px 96px 32px;
+    justify-content: start;
+  }
+  .workout-page .add-set {
+    width: auto;
+    min-width: 136px;
+    min-height: 44px;
+    padding-inline: 20px;
+  }
+}
+@media (max-width: 760px) {
+  .workout-page .set-table-head,
+  .workout-page .set-row {
+    grid-template-columns: 32px minmax(70px, 1.4fr) minmax(50px, 1fr) 44px;
+    gap: 5px;
+  }
+  .workout-page .set-row > .previous-set {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+  .workout-page .set-row > .previous-set.empty {
+    display: none;
+  }
+  .workout-page .set-row > .delete-set {
+    grid-column: 4;
+    grid-row: 1;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

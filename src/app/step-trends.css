@@ -1,0 +1,285 @@
+@media (min-width: 761px) {
+  .modal.daily-steps-modal {
+    width: min(660px, calc(100vw - 32px));
+  }
+}
+
+.steps-view-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--theme-border, #e5dfd8);
+  border-radius: 12px;
+  background: var(--theme-soft, #f6f3f0);
+  margin-bottom: 24px;
+}
+.steps-view-tabs > button {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--theme-muted, #696270);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px;
+}
+.steps-view-tabs > button[aria-selected="true"] {
+  background: var(--theme-surface, #fff);
+  color: var(--theme-ink, #27282c);
+  box-shadow: 0 1px 4px #29201a15;
+}
+.steps-history h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.steps-history h3 small {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--theme-muted, #696270);
+}
+.step-trends-panel {
+  min-width: 0;
+}
+.step-trends-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.step-trends-heading h3 {
+  font-size: 16px;
+}
+.step-period-select {
+  width: auto;
+  max-width: 170px;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 13px;
+}
+.step-period-navigation {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: var(--theme-soft, #faf7f4);
+  border: 1px solid var(--theme-border, #eae4dd);
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+.step-period-navigation .icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.step-period-caption {
+  min-width: 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.step-period-caption > strong,
+.step-period-caption > span {
+  display: block;
+}
+.step-period-caption > span {
+  color: var(--theme-muted, #696270);
+  font-size: 11px;
+  margin-top: 3px;
+}
+.step-period-caption .text-btn {
+  min-height: 44px;
+  font-size: 12px;
+  padding: 8px;
+}
+.steps-insights-button {
+  width: 100%;
+  margin-top: 14px;
+  min-height: 44px;
+  font-size: 12px;
+  justify-content: center;
+}
+.step-trend-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.step-trend-metrics > div {
+  padding: 12px;
+  border: 1px solid var(--theme-border, #eae4dd);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.step-trend-metrics span {
+  font-size: 12px;
+  color: var(--theme-muted, #696270);
+}
+.step-trend-metrics strong {
+  font-size: 23px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.step-trend-metrics small {
+  font-size: 11px;
+  color: var(--theme-muted, #696270);
+  line-height: 1.5;
+}
+.step-trend-chart {
+  margin-top: 20px;
+}
+.step-chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--theme-muted, #696270);
+}
+.step-chart-key span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.step-chart-key i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #b75024;
+}
+.step-chart-key .goal-key {
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed var(--theme-border, #8a7c6f);
+  background: none;
+}
+.step-trend-chart > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 120px;
+}
+.step-trend-chart text {
+  font-size: 14px;
+}
+.step-day-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.step-day-selector .icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.step-day-selector output {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 12px;
+}
+.step-day-selector output span {
+  display: block;
+  color: var(--theme-muted, #696270);
+  margin-bottom: 3px;
+}
+.step-day-selector output strong {
+  font-variant-numeric: tabular-nums;
+}
+.step-day-selector output small {
+  display: block;
+  color: var(--theme-muted, #696270);
+  font-size: 11px;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+.step-chart-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.step-chart-scroll::-webkit-scrollbar {
+  display: none;
+}
+.step-chart-scroll > svg {
+  display: block;
+  max-width: none;
+  height: 180px;
+}
+.step-chart-bar {
+  cursor: pointer;
+}
+.step-chart-bar:focus-visible {
+  outline: none;
+}
+.step-chart-bar:focus-visible .step-bar-hit {
+  stroke: var(--focus, #99481f);
+  stroke-width: 2px;
+}
+.step-chart-help {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 4px 0 10px;
+}
+.step-trend-notes {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--theme-border, #eae4dd);
+  padding-top: 14px;
+}
+.step-trend-notes p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.step-trend-notes strong,
+.step-trend-notes span {
+  display: block;
+}
+.step-trend-notes span {
+  color: var(--theme-muted, #696270);
+}
+.step-trend-footnote {
+  font-size: 11px;
+  color: var(--theme-muted, #696270);
+  line-height: 1.7;
+  margin: 14px 0 0;
+}
+.daily-steps-card:not(.compact-steps) .steps-layout {
+  grid-template-columns: minmax(140px, 0.65fr) minmax(0, 1.7fr);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .daily-steps-card:not(.compact-steps) .steps-layout {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}
+@media (max-width: 359px) {
+  .step-trend-metrics > div {
+    padding: 10px;
+  }
+}
+@media (max-width: 520px) {
+  .step-period-select {
+    font-size: 16px;
+    max-width: 155px;
+  }
+  .step-trend-chart text {
+    font-size: 24px;
+  }
+}
+.step-chart-scroll svg text {
+  font-size: 12px;
+}
