@@ -1,6 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { useMemo, useState } from "react";
 import type { AppState, Exercise } from "@/lib/model";
 import {
   periodAnalysis,
@@ -10,6 +9,8 @@ import {
 import { getReportUnit, toDisplay, unitLabel } from "@/lib/units";
 import { num } from "./ui";
 import MuscleBalance from "./muscle-balance";
+import ChartSelection, { focusChartControl } from "./chart-selection";
+import { useViewState } from "./view-memory";
 const metrics: TrainingMetric[] = ["duration", "volume", "sets", "reps"];
 const labels = {
   duration: "Duration",
@@ -30,10 +31,15 @@ export default function TrainingAnalytics({
   period?: TrainingPeriod;
   onInsights?: (period: TrainingPeriod) => void;
 }) {
-  const [localPeriod, setLocalPeriod] = useState<TrainingPeriod>(28);
+  const [localPeriod, setLocalPeriod] = useViewState<TrainingPeriod>(
+    "activity-period",
+    28,
+  );
   const period = sharedPeriod ?? localPeriod;
-  const [selected, setSelected] = useState<number | null>(null);
-  useEffect(() => setSelected(null), [period]);
+  const [selected, setSelected] = useState<{
+    period: number;
+    from: string;
+  } | null>(null);
   const analysis = useMemo(
     () => periodAnalysis(state, exercises, period, now),
     [state, exercises, period, now],
@@ -63,7 +69,10 @@ export default function TrainingAnalytics({
       Math.max(1, ...analysis.buckets.map((b) => b[key])),
     ]),
   ) as Record<TrainingMetric, number>;
-  const selection = selected === null ? null : analysis.buckets[selected];
+  const selection =
+    selected?.period === period
+      ? analysis.buckets.find((bucket) => bucket.from === selected.from)
+      : null;
   return (
     <>
       <section
@@ -72,7 +81,8 @@ export default function TrainingAnalytics({
       >
         {analysis.history.some((w) => w.injury) && (
           <p className="injury-context-hint">
-            Includes shortened sessions. Activity totals reflect the work you logged.
+            Includes shortened sessions. Activity totals reflect the work you
+            logged.
           </p>
         )}
         <div className="analytics-heading">
@@ -118,9 +128,12 @@ export default function TrainingAnalytics({
             <button
               type="button"
               key={bucket.from}
-              aria-pressed={selected === index}
+              aria-pressed={selection?.from === bucket.from}
               aria-label={`${date(bucket.from)} to ${date(bucket.through)}: ${metrics.map((key) => `${labels[key]} ${bucketValue(bucket, key)}`).join(", ")}`}
-              onClick={() => setSelected(index)}
+              onClick={(event) => {
+                focusChartControl(event.currentTarget);
+                setSelected({ period, from: bucket.from });
+              }}
             >
               <span className="combined-bar-group" aria-hidden="true">
                 {metrics.map((key) => (
@@ -155,19 +168,17 @@ export default function TrainingAnalytics({
             : ""}
         </p>
         {selection && (
-          <div className="activity-selection" aria-live="polite">
-            <div className="activity-selection-heading">
-              <strong>
+          <ChartSelection
+            className="activity-selection"
+            onClose={() => setSelected(null)}
+            closeLabel="Clear chart selection"
+            title={
+              <>
                 {date(selection.from)} – {date(selection.through)} ·{" "}
                 {selection.workouts} workouts
-              </strong>
-              <button
-                aria-label="Clear chart selection"
-                onClick={() => setSelected(null)}
-              >
-                <X size={16} />
-              </button>
-            </div>
+              </>
+            }
+          >
             <dl>
               {metrics.map((key) => (
                 <div key={key}>
@@ -176,7 +187,7 @@ export default function TrainingAnalytics({
                 </div>
               ))}
             </dl>
-          </div>
+          </ChartSelection>
         )}
       </section>
       <section className="card weekly-muscle-card" aria-label="Muscle balance">

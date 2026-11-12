@@ -1,7 +1,7 @@
 "use client";
 import ExerciseVisual from "./exercise-visual";
 import { matchesExercise } from "@/lib/exercise-search";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Plus,
   Search,
@@ -151,15 +151,11 @@ export function ExercisePicker({
       </div>
       {availableEquipment && (
         <p className="picker-equipment-note">
-          Filtered to your gym equipment and primary muscle. Review the movement
-          and adjust targets as needed; loads come from its own history.
+          Matches your gym and target muscle.
         </p>
       )}
       {onTogglePreferred && (
-        <p className="picker-equipment-note">
-          Pin your usual alternatives to keep them at the top. Up to 8 per
-          exercise.
-        </p>
+        <p className="picker-equipment-note">Pin up to 8 alternatives.</p>
       )}
       <div className="picker-list">
         {filtered.map((e) => (
@@ -310,8 +306,16 @@ export function RoutineEditor({
     [picker, setPicker] = useState<"add" | number | null>(null),
     [error, setError] = useState("");
   const [dragged, setDragged] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  useEffect(() => {
+    if (picker === null && expanded)
+      document
+        .getElementById(`${formId}-${expanded}-targets`)
+        ?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [picker, expanded, formId]);
   const drag = useRef<{ from: number; to: number; y: number } | null>(null);
   function change(i: number, key: string, value: unknown) {
+    setError("");
     setR({
       ...r,
       exercises: r.exercises.map((x, j) =>
@@ -377,6 +381,7 @@ export function RoutineEditor({
             ],
     });
     setPicker(null);
+    setExpanded(id);
     setError("");
   }
   return (
@@ -390,7 +395,7 @@ export function RoutineEditor({
                 ? `Edit ${routine.name}`
                 : "Create a routine"
           }
-          subtitle="Plan your exercises and weekly schedule."
+
           onClose={onClose}
           className="routine-editor-modal"
           wide
@@ -407,9 +412,20 @@ export function RoutineEditor({
         >
           <form
             id={formId}
+            onInvalidCapture={(event) => {
+              const field = event.target as HTMLInputElement;
+              const row = field.closest<HTMLElement>("[data-routine-exercise]");
+              if (!row) return;
+              event.preventDefault();
+              setExpanded(row.dataset.routineExercise!);
+              setError("Review the highlighted exercise target before saving.");
+              requestAnimationFrame(() => field.focus());
+            }}
             onSubmit={(e) => {
               e.preventDefault();
-              if (r.exercises.some((x) => x.repMax < x.repMin)) {
+              const invalid = r.exercises.find((x) => x.repMax < x.repMin);
+              if (invalid) {
+                setExpanded(invalid.exerciseId);
                 setError("Maximum reps must be at least minimum reps.");
                 return;
               }
@@ -504,10 +520,7 @@ export function RoutineEditor({
               </>
             )}
             {variation && (
-              <p className="instruction-text">
-                This lineup belongs to the same routine and follows its weekly
-                schedule.
-              </p>
+              <p className="instruction-text">Uses this routine’s schedule.</p>
             )}
             <div className="routine-exercise-heading">
               <h3>
@@ -524,7 +537,7 @@ export function RoutineEditor({
             </div>
             {!r.exercises.length && (
               <p className="routine-empty-lineup">
-                No exercises yet. Add a lineup, or choose during your workout.
+                Add exercises now or during your workout.
               </p>
             )}
             <div className="routine-edit-exercises">
@@ -533,6 +546,8 @@ export function RoutineEditor({
                   className="routine-edit-item"
                   key={x.exerciseId}
                   data-routine-index={i}
+                  data-routine-exercise={x.exerciseId}
+                  data-expanded={expanded === x.exerciseId}
                   data-dragging={dragged === i || undefined}
                 >
                   <button
@@ -601,11 +616,39 @@ export function RoutineEditor({
                     ⠿
                   </button>
                   <div className="routine-edit-title">
-                    <strong>
-                      <span>{String(i + 1).padStart(2, "0")}</span>
-                      {exercises.find((e) => e.id === x.exerciseId)?.name}
-                    </strong>
-                    <div>
+                    <button
+                      type="button"
+                      className="routine-target-toggle"
+                      aria-expanded={expanded === x.exerciseId}
+                      aria-controls={`${formId}-${x.exerciseId}-targets`}
+                      aria-label={`Edit targets for ${exercises.find((e) => e.id === x.exerciseId)?.name}`}
+                      onClick={() =>
+                        setExpanded(
+                          expanded === x.exerciseId ? null : x.exerciseId,
+                        )
+                      }
+                    >
+                      <span>
+                        <strong>
+                          <span>{String(i + 1).padStart(2, "0")}</span>
+                          {exercises.find((e) => e.id === x.exerciseId)?.name}
+                        </strong>
+                        <small>
+                          {x.sets}{" "}
+                          {x.duration
+                            ? exercises.find((e) => e.id === x.exerciseId)
+                                ?.tracking === "cardio"
+                              ? `intervals · ${Math.round(x.duration / 60)} min each`
+                              : `holds · ${x.duration} sec each`
+                            : `sets · ${x.repMin}–${x.repMax} reps`}
+                        </small>
+                      </span>
+                      <ChevronDown size={17} />
+                    </button>
+                    <div
+                      className="routine-target-actions"
+                      hidden={expanded !== x.exerciseId}
+                    >
                       <button
                         className="text-btn routine-swap"
                         type="button"
@@ -650,60 +693,19 @@ export function RoutineEditor({
                       </button>
                     </div>
                   </div>
-                  {exercises.find((e) => e.id === x.exerciseId)?.tracking ===
-                    "cardio" || !!x.duration ? (
-                    <div className="exercise-config cardio-routine-config">
-                      <label>
-                        {exercises.find((e) => e.id === x.exerciseId)
-                          ?.tracking === "cardio"
-                          ? "Intervals"
-                          : "Holds"}
-                        <input
-                          type="number"
-                          min={1}
-                          max={12}
-                          required
-                          value={x.sets}
-                          onChange={(e) => change(i, "sets", +e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        {exercises.find((e) => e.id === x.exerciseId)
-                          ?.tracking === "cardio"
-                          ? "Target minutes per interval"
-                          : "Target seconds per hold"}
-                        <input
-                          type="number"
-                          min={1}
-                          max={1440}
-                          required
-                          value={
-                            (x.duration ?? 1200) /
-                            (exercises.find((e) => e.id === x.exerciseId)
-                              ?.tracking === "cardio"
-                              ? 60
-                              : 1)
-                          }
-                          onChange={(e) =>
-                            change(
-                              i,
-                              "duration",
-                              +e.target.value *
-                                (exercises.find((e) => e.id === x.exerciseId)
-                                  ?.tracking === "cardio"
-                                  ? 60
-                                  : 1),
-                            )
-                          }
-                        />
-                      </label>
-                    </div>
-                  ) : (
-                    <>
-                      {" "}
-                      <div className="exercise-config">
+                  <div
+                    className="routine-target-fields"
+                    id={`${formId}-${x.exerciseId}-targets`}
+                    hidden={expanded !== x.exerciseId}
+                  >
+                    {exercises.find((e) => e.id === x.exerciseId)?.tracking ===
+                      "cardio" || !!x.duration ? (
+                      <div className="exercise-config cardio-routine-config">
                         <label>
-                          Sets
+                          {exercises.find((e) => e.id === x.exerciseId)
+                            ?.tracking === "cardio"
+                            ? "Intervals"
+                            : "Holds"}
                           <input
                             type="number"
                             min={1}
@@ -714,44 +716,93 @@ export function RoutineEditor({
                           />
                         </label>
                         <label>
-                          Min reps
+                          {exercises.find((e) => e.id === x.exerciseId)
+                            ?.tracking === "cardio"
+                            ? "Target minutes per interval"
+                            : "Target seconds per hold"}
                           <input
                             type="number"
                             min={1}
-                            max={100}
+                            max={1440}
                             required
-                            value={x.repMin}
-                            onChange={(e) =>
-                              change(i, "repMin", +e.target.value)
+                            value={
+                              (x.duration ?? 1200) /
+                              (exercises.find((e) => e.id === x.exerciseId)
+                                ?.tracking === "cardio"
+                                ? 60
+                                : 1)
                             }
-                          />
-                        </label>
-                        <label>
-                          Max reps
-                          <input
-                            type="number"
-                            min={1}
-                            max={100}
-                            required
-                            value={x.repMax}
                             onChange={(e) =>
-                              change(i, "repMax", +e.target.value)
+                              change(
+                                i,
+                                "duration",
+                                +e.target.value *
+                                  (exercises.find((e) => e.id === x.exerciseId)
+                                    ?.tracking === "cardio"
+                                    ? 60
+                                    : 1),
+                              )
                             }
                           />
                         </label>
                       </div>
-                    </>
-                  )}
-                  <details className="routine-exercise-notes">
-                    <summary>Notes</summary>
-                    <input
-                      aria-label="Exercise notes"
-                      placeholder="Cues, setup, or a reminder for next time…"
-                      maxLength={1000}
-                      value={x.notes}
-                      onChange={(e) => change(i, "notes", e.target.value)}
-                    />
-                  </details>
+                    ) : (
+                      <>
+                        {" "}
+                        <div className="exercise-config">
+                          <label>
+                            Sets
+                            <input
+                              type="number"
+                              min={1}
+                              max={12}
+                              required
+                              value={x.sets}
+                              onChange={(e) =>
+                                change(i, "sets", +e.target.value)
+                              }
+                            />
+                          </label>
+                          <label>
+                            Min reps
+                            <input
+                              type="number"
+                              min={1}
+                              max={100}
+                              required
+                              value={x.repMin}
+                              onChange={(e) =>
+                                change(i, "repMin", +e.target.value)
+                              }
+                            />
+                          </label>
+                          <label>
+                            Max reps
+                            <input
+                              type="number"
+                              min={1}
+                              max={100}
+                              required
+                              value={x.repMax}
+                              onChange={(e) =>
+                                change(i, "repMax", +e.target.value)
+                              }
+                            />
+                          </label>
+                        </div>
+                      </>
+                    )}
+                    <details className="routine-exercise-notes">
+                      <summary>Notes</summary>
+                      <input
+                        aria-label="Exercise notes"
+                        placeholder="Cues, setup, or a reminder for next time…"
+                        maxLength={1000}
+                        value={x.notes}
+                        onChange={(e) => change(i, "notes", e.target.value)}
+                      />
+                    </details>
+                  </div>
                 </div>
               ))}
             </div>
@@ -825,7 +876,7 @@ export function CustomExercise({
   return (
     <Modal
       title="Create a custom exercise"
-      subtitle="Add your movement here. It will be available in your exercise library too."
+
       onClose={onClose}
     >
       <form

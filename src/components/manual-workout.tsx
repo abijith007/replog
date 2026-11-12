@@ -1,6 +1,5 @@
 "use client";
 import { useRef, useState, type ReactNode } from "react";
-import { CalendarDays, NotebookPen } from "lucide-react";
 import type { AppState, Exercise, ManualDraft, Workout } from "@/lib/model";
 import {
   createManualDraft,
@@ -81,16 +80,6 @@ export default function ManualWorkout({
         onCancel={onDiscard}
         metadata={
           <section className="card manual-metadata manual-entry-metadata">
-            <div className="manual-mode-note">
-              <NotebookPen size={19} />
-              <div>
-                <strong>Log it when it suits you.</strong>
-                <p>
-                  Enter the sets you performed. Every row is included when you
-                  save.
-                </p>
-              </div>
-            </div>
             <form ref={form} onSubmit={(e) => e.preventDefault()}>
               <div className="manual-metadata-grid">
                 <label>
@@ -172,11 +161,6 @@ export default function ManualWorkout({
                 </label>
               </div>
             </form>
-            <p className="manual-date-note">
-              <CalendarDays size={13} />
-              Saved on the date you trained. Leave duration blank if you don't
-              know it.
-            </p>
             {error && (
               <p className="form-error" role="alert">
                 {error}
@@ -191,8 +175,7 @@ export default function ManualWorkout({
           onClose={() => setReplaceRoutine(null)}
         >
           <p className="instruction-text">
-            This replaces the current exercise list with the selected routine.
-            Your date, units and session notes stay the same.
+            Replaces this entry’s exercises. Date, units and notes stay.
           </p>
           <div className="modal-actions">
             <button

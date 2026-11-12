@@ -22,7 +22,7 @@ export default function ShortWorkout({
   return (
     <Modal
       title="Short workout"
-      subtitle="A smaller session for today. Your saved routine stays complete."
+      subtitle="Shorten today’s session without changing your routine."
       onClose={onClose}
       className="short-workout-modal"
     >
@@ -47,8 +47,8 @@ export default function ShortWorkout({
         <small>{count(draft) - count(plan)} unlogged sets removed</small>
       </p>
       <p className="fineprint">
-        Keeps the first two movements and every entered set. Accessory sets are
-        trimmed first. Timing is an estimate; no rest timer starts.
+        Keeps your first two movements and entered sets. Trims accessories
+        first.
       </p>
       <ul className="short-workout-lineup">
         {plan.exercises.map((entry) => (

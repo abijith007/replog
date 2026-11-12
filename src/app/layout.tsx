@@ -22,6 +22,11 @@ import "./exercise-picker.css";
 import "./phone-refinements.css";
 import "./bodyweight-strength.css";
 import "./refined-experience.css";
+import "./polished-ui.css";
+import "./home-dashboard.css";
+import "./density.css";
+import "./interaction-refinements.css";
+import "./visual-system.css";
 import { APP_NAME, APP_DESCRIPTION } from "@/lib/brand";
 export const metadata: Metadata = {
   title: `${APP_NAME} — Workout Tracker`,

@@ -250,9 +250,9 @@ export default function DailySteps({
           </div>
           <p className="fineprint">
             {existing
-              ? "This replaces the total already logged for this date."
-              : "Enter the day's total, rather than adding individual walks."}{" "}
-            A zero is a logged day; a blank is unlogged.
+              ? "Replaces this date’s total."
+              : "Enter the daily total."}{" "}
+            Zero counts; blank is unlogged.
           </p>
           {error && (
             <div className="form-error" role="alert">
@@ -311,9 +311,7 @@ export default function DailySteps({
                 {currentPage === 0 ? "Latest 5 entries" : "5 entries per page"}
               </small>
             </h3>
-            {!rows.length && (
-              <p>No days logged yet. Your totals will appear here.</p>
-            )}
+            {!rows.length && <p>No steps logged yet.</p>}
             {rows.slice(currentPage * 5, currentPage * 5 + 5).map((row) => (
               <div className="steps-history-row" key={row.date}>
                 <button

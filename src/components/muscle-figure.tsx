@@ -1,5 +1,6 @@
 "use client";
 import { useId, useState } from "react";
+import { focusChartControl } from "./chart-selection";
 import { muscleGroups, type Exercise } from "@/lib/model";
 
 export type Muscle = Exclude<Exercise["muscle"], "Cardio">;
@@ -75,12 +76,14 @@ export default function MuscleFigure({
   onSelect,
   periodLabel = "this week",
   showControls = true,
+  interactive = true,
 }: {
   counts?: Partial<Record<Muscle, number>>;
   selected?: Muscle | "";
   onSelect?: (muscle: Muscle) => void;
   periodLabel?: string;
   showControls?: boolean;
+  interactive?: boolean;
 }) {
   const [localSelection, setLocalSelection] = useState<Muscle | "">("");
   const selected = controlledSelection ?? localSelection;
@@ -123,17 +126,31 @@ export default function MuscleFigure({
               {(view === "Front" ? front : back).map(({ muscle, paths }) => (
                 <g
                   key={muscle}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${muscle}, ${setLabel(muscle)} ${periodLabel}`}
-                  aria-pressed={selected === muscle}
+                  role={interactive ? "button" : undefined}
+                  tabIndex={interactive ? 0 : undefined}
+                  aria-label={
+                    interactive
+                      ? `${muscle}, ${setLabel(muscle)} ${periodLabel}`
+                      : undefined
+                  }
+                  aria-pressed={interactive ? selected === muscle : undefined}
                   className="muscle-map-region"
                   fill={fill(muscle)}
                   stroke={selected === muscle ? "#873c21" : "#fffdfc"}
                   strokeWidth={selected === muscle ? 1.8 : 1.2}
-                  onClick={() => setSelected(muscle)}
+                  onClick={
+                    interactive
+                      ? (event) => {
+                          focusChartControl(event.currentTarget);
+                          setSelected(muscle);
+                        }
+                      : undefined
+                  }
                   onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
+                    if (
+                      interactive &&
+                      (event.key === "Enter" || event.key === " ")
+                    ) {
                       event.preventDefault();
                       setSelected(muscle);
                     }

@@ -76,7 +76,7 @@ export function VariationManager({
   return (
     <Modal
       title={`${routine.name} variations`}
-      subtitle="Save different exercise lineups for the same training day. Each movement keeps its own history."
+
       onClose={onClose}
     >
       <div className="variation-base">
@@ -136,8 +136,7 @@ export function VariationManager({
       </div>
       {!routine.variations?.length && (
         <p className="instruction-text">
-          Create a second lineup from your original, then add, swap or remove
-          exercises. You can also save a variation after a workout.
+          Create an alternative exercise lineup.
         </p>
       )}
       <button

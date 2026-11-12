@@ -58,14 +58,10 @@ async function seed(page: Page, empty = false) {
   return s;
 }
 async function saved(page: Page) {
-  await expect(page.locator(".sync-status")).toContainText(
-    "Synced",
-  );
+  await expect(page.locator(".sync-status")).toContainText("Synced");
 }
 async function localSaved(page: Page) {
-  await expect(page.locator(".sync-status")).toContainText(
-    "Saved on device",
-  );
+  await expect(page.locator(".sync-status")).toContainText("Saved on device");
 }
 async function entry(
   page: Page,
@@ -110,9 +106,11 @@ test("empty routine suggestions are compact; entered sets log automatically and 
   const before = await seed(page, true);
   await page.locator(".resume-banner").click();
   const tray = page.locator(".session-suggestions");
-  await expect(
-    tray.getByRole("heading", { name: "Suggestions for Push", exact: true }),
-  ).toBeVisible();
+  await expect(tray.locator(".suggestions-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await tray.locator(".suggestions-toggle").click();
   await expect(tray.locator("article")).toHaveCount(4);
   await tray
     .getByRole("button", { name: "Add suggested Bench Press", exact: true })
@@ -186,6 +184,7 @@ for (const width of [320, 1440])
     await page.setViewportSize({ width, height: 900 });
     await seed(page, true);
     await page.locator(".resume-banner").click();
+    await page.locator(".session-suggestions > .suggestions-toggle").click();
     const cards = page.locator(".suggestion-list article");
     await expect(cards).toHaveCount(4);
     expect(
@@ -475,10 +474,9 @@ test("server outage keeps phone edits durable and retries without a network-onli
   ).toBe(true);
   await context.unroute("**/api/**");
   // No reload, focus, sync button, or online event: the foreground retry must recover.
-  await expect(page.locator(".sync-status")).toContainText(
-    "Synced",
-    { timeout: 40000 },
-  );
+  await expect(page.locator(".sync-status")).toContainText("Synced", {
+    timeout: 40000,
+  });
   await expect(
     page.getByRole("dialog", { name: "Choose which changes to keep" }),
   ).toHaveCount(0);
@@ -546,10 +544,9 @@ test("separate offline and server workout additions merge automatically after a 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator(".resume-banner")).toHaveCount(0);
   await context.setOffline(false);
-  await expect(page.locator(".sync-status")).toContainText(
-    "Synced",
-    { timeout: 30000 },
-  );
+  await expect(page.locator(".sync-status")).toContainText("Synced", {
+    timeout: 30000,
+  });
   const after = (await remote(page)).state;
   expect(after.workouts).toHaveLength(2);
   expect(after.draft).toBeNull();

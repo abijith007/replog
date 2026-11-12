@@ -122,9 +122,7 @@ export default function GymProfiles({
       </div>
       {!state.gyms?.length && (
         <p className="instruction-text">
-          Save a setup for your regular gym, home or travel. A new gym copies
-          your current plate inventory; use Configure bar & plates while it is
-          selected to change it.
+          Add a gym to save its equipment and plates.
         </p>
       )}
       {editing && (
@@ -174,8 +172,8 @@ export default function GymProfiles({
               onChange={(equipment) => setEditing({ ...editing, equipment })}
             />
             <p className="instruction-text">
-              Plate inventory is copied from your current setup. Select this gym
-              and open the plate calculator to customize it.
+              Copies your current plates; customize them in the plate
+              calculator.
             </p>
             {error && (
               <p className="form-error" role="alert">

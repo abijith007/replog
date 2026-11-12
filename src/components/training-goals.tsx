@@ -46,14 +46,7 @@ export default function TrainingGoals({
     <section className="card training-goals" id="training-goals">
       <div className="card-heading">
         <div>
-          <span className="eyebrow">
-            <Target size={14} />
-            SOMETHING TO WORK TOWARD
-          </span>
           <h2>Your goals</h2>
-          <p>
-            Measured from your logged workouts. Sample workouts never count.
-          </p>
         </div>
         <button
           className="btn secondary"
@@ -77,10 +70,7 @@ export default function TrainingGoals({
       {!goals.length && (
         <div className="goals-empty">
           <Target size={24} />
-          <p>
-            Choose a lift target or a weekly training goal. Your logs will
-            update it automatically.
-          </p>
+          <p>Add a lift or weekly workout target.</p>
         </div>
       )}
       <div className="goals-grid">
@@ -258,9 +248,8 @@ export default function TrainingGoals({
                   </label>
                 </div>
                 <p className="instruction-text">
-                  Reached when you log one working set at or above both targets.
-                  Warm-ups, unfinished sets and estimated one-rep maxes do not
-                  count.
+                  One completed working set must meet both targets. Warm-ups and
+                  estimates don’t count.
                 </p>
               </>
             ) : (

@@ -10,11 +10,19 @@ import MachineSetupEditor, { MachineSetupSummary } from "./machine-setup";
 import { savedMachineSetup, supportsMachineSetup } from "@/lib/machine-setups";
 import { unfinishedSets, type UnfinishedSet } from "@/lib/unfinished-sets";
 import { lastExerciseSession } from "@/lib/last-session";
+import { latestExerciseWasLimited } from "@/lib/workout-context";
 import {
   pickerIncrement,
   progressionIncrement,
 } from "@/lib/exercise-preferences";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,6 +41,8 @@ import {
   Activity,
   Calculator,
   Focus,
+  MoreHorizontal,
+  HeartPulse,
 } from "lucide-react";
 import type {
   AppState,
@@ -42,11 +52,7 @@ import type {
   ManualDraft,
 } from "@/lib/model";
 import { uid } from "@/lib/model";
-import {
-  previousSets,
-  progression,
-  createWorkoutExercise,
-} from "@/lib/training";
+import { progression, createWorkoutExercise } from "@/lib/training";
 import { sessionTarget, swapWorkoutExercise } from "@/lib/flexible-routines";
 import {
   getSessionUnit,
@@ -132,9 +138,9 @@ export default function WorkoutLogger({
     undo,
     available: undoAction,
   } = useWorkoutUndo(d, onDraftChange);
-  const autoLog = true;
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [focusedExercise, setFocusedExercise] = useState<string | null>(null);
+  const pointerButtonExercise = useRef<string | null>(null);
   useEffect(() => {
     const ready = manual ? d : readyWorkoutDraft(d);
     if (
@@ -147,6 +153,7 @@ export default function WorkoutLogger({
       onDraftChange(ready);
   }, [source, d, manual, onDraftChange]);
   const [controlsOpen, setControlsOpen] = useState(false);
+  const [injuryOpen, setInjuryOpen] = useState(false);
   const [incrementFor, setIncrementFor] = useState<string | null>(null);
   const [setupFor, setSetupFor] = useState<string | null>(null);
   const [finishIssues, setFinishIssues] = useState<UnfinishedSet[] | null>(
@@ -155,6 +162,12 @@ export default function WorkoutLogger({
   const [plateFor, setPlateFor] = useState<string | null>(null);
   const [targetFor, setTargetFor] = useState<string | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [lineupOpen, setLineupOpen] = useState(false);
+  const [exerciseMenu, setExerciseMenu] = useState<string | null>(null);
+  const [notesFor, setNotesFor] = useState<string | null>(null);
+  const suggestionsPanelId = useId();
+  const [suggestionsFor, setSuggestionsFor] = useState<string | null>(null);
+  const suggestionsOpen = suggestionsFor === d.id;
   const [removedSet, setRemovedSet] = useState<{
     exerciseId: string;
     row: SetEntry;
@@ -196,6 +209,55 @@ export default function WorkoutLogger({
     focusedId && d.exercises.some((e) => e.exerciseId === focusedId)
       ? focusedId
       : (nextExercise?.exerciseId ?? d.exercises[0]?.exerciseId);
+  const activeIndex = d.exercises.findIndex(
+    (entry) => entry.exerciseId === activeId,
+  );
+  const menuIndex = d.exercises.findIndex(
+    (entry) => entry.exerciseId === exerciseMenu,
+  );
+  const menuEntry = d.exercises[menuIndex];
+  const menuDefinition = exercises.find(
+    (exercise) => exercise.id === exerciseMenu,
+  );
+  function chooseExercise(id: string, keyboard = false) {
+    const entry = d.exercises.find((item) => item.exerciseId === id);
+    if (!entry) return;
+    setFocusedId(id);
+    setLineupOpen(false);
+    setFocusedExercise(null);
+    setExpanded((previous) => {
+      const next = { ...previous };
+      if (entry.sets.every((row) => row.done)) next[id] = true;
+      else delete next[id];
+      return next;
+    });
+    requestAnimationFrame(() => {
+      const card = document.getElementById(`movement-${id}`);
+      if (!card) return;
+      const top =
+        (root.current
+          ?.querySelector(".workout-sticky-controls")
+          ?.getBoundingClientRect().bottom ?? 0) + 8;
+      const bounds = card.getBoundingClientRect();
+      if (bounds.top < top || bounds.top > window.innerHeight - 160)
+        window.scrollBy({ top: bounds.top - top, behavior: "instant" });
+      if (keyboard)
+        card
+          .querySelector<HTMLButtonElement>(".exercise-accordion-toggle")
+          ?.focus({ preventScroll: true });
+    });
+  }
+  useEffect(() => {
+    if (!notesFor) return;
+    const tools = document.getElementById(
+      `exercise-tools-${notesFor}`,
+    ) as HTMLDetailsElement | null;
+    if (tools) {
+      tools.open = true;
+      tools.scrollIntoView({ block: "center", behavior: "instant" });
+      setNotesFor(null);
+    }
+  }, [notesFor, expanded]);
   function removeExercise(index: number) {
     const exercise = d.exercises[index];
     if (!exercise) return;
@@ -280,6 +342,7 @@ export default function WorkoutLogger({
   ) {
     const exercise = d.exercises[i],
       row = exercise.sets[j];
+    if (focusMode) setFocusedId(exercise.exerciseId);
     const valid =
       value !== null &&
       Number.isFinite(value) &&
@@ -345,6 +408,7 @@ export default function WorkoutLogger({
           : freshExercise(id, suggested?.target),
       ],
     });
+    setSuggestionsFor(null);
     requestAnimationFrame(() =>
       document.getElementById(`movement-${id}`)?.scrollIntoView({
         block: "start",
@@ -480,6 +544,58 @@ export default function WorkoutLogger({
       ...d,
       exercises: d.exercises.map((e, j) => (i === j ? { ...e, ...patch } : e)),
     });
+  const undoControl = (undoAction || canRestoreSet || canRestoreExercise) && (
+    <div className="logger-undo" role="status">
+      <span>
+        {undoAction?.label ??
+          (canRestoreSet ? "Set removed" : "Exercise removed")}
+      </span>
+      {undoAction && (manual || (!canRestoreSet && !canRestoreExercise)) && (
+        <button
+          className="text-btn"
+          aria-label={undoAction.group === "swap" ? "Undo swap" : "Undo edit"}
+          onClick={undo}
+        >
+          {manual
+            ? undoAction.group === "swap"
+              ? "Undo swap"
+              : "Undo edit"
+            : "Undo"}
+        </button>
+      )}
+      {(canRestoreSet || canRestoreExercise) && (
+        <button
+          className="text-btn"
+          aria-label="Undo removal"
+          onClick={undoRemoval}
+        >
+          {manual ? "Undo removal" : "Undo"}
+        </button>
+      )}
+    </div>
+  );
+  const activeEntry = d.exercises[activeIndex];
+  const inlineWeightUnit = Boolean(
+    focusMode &&
+    activeEntry &&
+    activeEntry.tracking !== "cardio" &&
+    !isTimedHold(activeEntry),
+  );
+  const weightUnitControl = (
+    <label className="workout-unit-control">
+      <span className="sr-only">Workout weight unit</span>
+      <select
+        aria-label="Workout weight unit"
+        value={unit}
+        onChange={(event) =>
+          onChange(setSessionUnit(d, event.target.value as "kg" | "lb"))
+        }
+      >
+        <option value="kg">kg</option>
+        <option value="lb">lbs</option>
+      </select>
+    </label>
+  );
   return (
     <div
       className={
@@ -517,10 +633,29 @@ export default function WorkoutLogger({
               </button>
             </>
           ) : (
-            <h1 className="eyebrow live-workout-label">
-              <span className="live-dot" />
-              Workout in progress
-            </h1>
+            <>
+              <button
+                type="button"
+                className="icon-btn live-workout-exit"
+                aria-label="Save and leave workout"
+                onClick={onExit}
+              >
+                <ArrowLeft size={18} />
+              </button>
+              <h1 className="eyebrow live-workout-label">
+                <span className="live-dot" />
+                Workout in progress
+              </h1>
+              <span className="live-workout-save">{saveStatus}</span>
+              {!focusMode && weightUnitControl}
+              <button
+                className="icon-btn logger-controls-more"
+                aria-label="Workout controls"
+                onClick={() => setControlsOpen(true)}
+              >
+                <MoreHorizontal size={20} />
+              </button>
+            </>
           )}
         </div>
         {error && (
@@ -528,55 +663,28 @@ export default function WorkoutLogger({
             {error}
           </div>
         )}
-        {(undoAction || canRestoreSet || canRestoreExercise) && (
-          <div className="logger-undo" role="status">
-            <span>
-              {undoAction?.label ??
-                (canRestoreSet ? "Set removed" : "Exercise removed")}
-            </span>
-            {undoAction && (
-              <button className="text-btn" onClick={undo}>
-                {undoAction.group === "swap" ? "Undo swap" : "Undo edit"}
+        {manual && undoControl}
+        {manual && (
+          <div className="workout-toolbar">
+            {weightUnitControl}
+            <div className="workout-toolbar-actions">
+              <button
+                className="btn secondary add-exercise-top"
+                disabled={d.exercises.length >= 40}
+                onClick={() => setPicker("add")}
+              >
+                <Plus size={16} /> Add exercise
               </button>
-            )}
-            {(canRestoreSet || canRestoreExercise) && (
-              <button className="text-btn" onClick={undoRemoval}>
-                Undo removal
+              <button
+                className="icon-btn logger-controls-more"
+                aria-label="Workout controls"
+                onClick={() => setControlsOpen(true)}
+              >
+                <SlidersHorizontal size={20} />
               </button>
-            )}
+            </div>
           </div>
         )}
-        <div className="workout-toolbar">
-          <label className="workout-unit-control">
-            <span>Unit</span>
-            <select
-              aria-label="Workout weight unit"
-              value={unit}
-              onChange={(event) =>
-                onChange(setSessionUnit(d, event.target.value as "kg" | "lb"))
-              }
-            >
-              <option value="kg">kg</option>
-              <option value="lb">lbs</option>
-            </select>
-          </label>
-          <div className="workout-toolbar-actions">
-            <button
-              className="btn secondary add-exercise-top"
-              disabled={d.exercises.length >= 40}
-              onClick={() => setPicker("add")}
-            >
-              <Plus size={16} /> Add exercise
-            </button>
-            <button
-              className="icon-btn logger-controls-more"
-              aria-label="Workout controls"
-              onClick={() => setControlsOpen(true)}
-            >
-              <SlidersHorizontal size={20} />
-            </button>
-          </div>
-        </div>
         {!manual && (
           <div
             className="session-progress"
@@ -597,6 +705,19 @@ export default function WorkoutLogger({
       {controlsOpen && (
         <Modal title="Workout controls" onClose={() => setControlsOpen(false)}>
           <div className="logger-controls-content">
+            {focusMode && !inlineWeightUnit && weightUnitControl}
+            {!manual && (
+              <button
+                className="btn secondary"
+                onClick={() => {
+                  setControlsOpen(false);
+                  setInjuryOpen(true);
+                }}
+              >
+                <HeartPulse size={17} />
+                {d.injury ? "Edit pain note" : "Log injury or pain"}
+              </button>
+            )}
             {!manual && (
               <label>
                 Workout name
@@ -670,51 +791,181 @@ export default function WorkoutLogger({
           </div>
         </Modal>
       )}
-      {metadata}
-      <InjuryEditor
-        value={d.injury}
-        onChange={(injury) => onChange({ ...d, injury })}
-      />
-      {focusMode && d.exercises.length > 0 && (
-        <nav
-          className="focus-exercise-picker focus-lineup"
-          aria-label="Workout exercises"
+      {menuEntry && menuDefinition && (
+        <Modal
+          title={`${menuDefinition.name} options`}
+          className="exercise-options-modal"
+          onClose={() => setExerciseMenu(null)}
         >
-          <span className="focus-lineup-label">Your session</span>
-          <div className="focus-lineup-items">
-            {d.exercises.map((e) => {
-              const done = e.sets.filter((row) => row.done).length;
-              return (
-                <button
-                  key={e.exerciseId}
-                  type="button"
-                  aria-current={e.exerciseId === activeId ? "step" : undefined}
-                  aria-label={`Show ${exercises.find((x) => x.id === e.exerciseId)?.name}: ${done} of ${e.sets.length} sets complete`}
-                  onClick={() => {
-                    setFocusedId(e.exerciseId);
-                    setExpanded((old) => {
-                      const next = { ...old };
-                      if (e.sets.every((row) => row.done))
-                        next[e.exerciseId] = true;
-                      else delete next[e.exerciseId];
-                      return next;
-                    });
-                  }}
-                >
-                  {done === e.sets.length && (
-                    <Check size={13} aria-hidden="true" />
-                  )}
-                  <span>
-                    {exercises.find((x) => x.id === e.exerciseId)?.name}
-                  </span>
-                  <small>
-                    {done}/{e.sets.length}
-                  </small>
-                </button>
-              );
-            })}
+          <div className="exercise-options-list">
+            <button
+              type="button"
+              className="btn secondary"
+              aria-label={`Swap ${menuDefinition.name}`}
+              onClick={() => {
+                setExerciseMenu(null);
+                setPicker(menuIndex);
+              }}
+            >
+              <Repeat2 size={16} />
+              Swap exercise
+            </button>
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => {
+                chooseExercise(menuEntry.exerciseId);
+                setExerciseMenu(null);
+                setNotesFor(menuEntry.exerciseId);
+              }}
+            >
+              <SlidersHorizontal size={16} />
+              Notes, cues & tools
+            </button>
+            <button
+              type="button"
+              className="btn secondary"
+              aria-label={`Move ${menuDefinition.name} up`}
+              disabled={menuIndex === 0}
+              onClick={() => {
+                const list = [...d.exercises];
+                [list[menuIndex - 1], list[menuIndex]] = [
+                  list[menuIndex],
+                  list[menuIndex - 1],
+                ];
+                onChange({ ...d, exercises: list });
+                setExerciseMenu(null);
+              }}
+            >
+              <ChevronUp size={16} />
+              Move earlier
+            </button>
+            <button
+              type="button"
+              className="btn secondary"
+              aria-label={`Move ${menuDefinition.name} down`}
+              disabled={menuIndex === d.exercises.length - 1}
+              onClick={() => {
+                const list = [...d.exercises];
+                [list[menuIndex + 1], list[menuIndex]] = [
+                  list[menuIndex],
+                  list[menuIndex + 1],
+                ];
+                onChange({ ...d, exercises: list });
+                setExerciseMenu(null);
+              }}
+            >
+              <ChevronDown size={16} />
+              Move later
+            </button>
+            {menuEntry.tracking === "cardio" && (
+              <div
+                className="unit-switch compact"
+                role="group"
+                aria-label={`${menuDefinition.name} distance unit`}
+              >
+                {(["km", "mi"] as const).map((value) => (
+                  <button
+                    key={value}
+                    aria-pressed={distanceUnit === value}
+                    className={distanceUnit === value ? "selected" : ""}
+                    onClick={() => onPreferences({ distanceUnit: value })}
+                  >
+                    {value}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              className="btn secondary danger-text"
+              aria-label={`Remove ${menuDefinition.name}`}
+              onClick={() => {
+                setExerciseMenu(null);
+                if (!manual && menuEntry.sets.some((row) => row.done))
+                  setRemove(menuIndex);
+                else removeExercise(menuIndex);
+              }}
+            >
+              <Trash2 size={16} />
+              Remove exercise
+            </button>
           </div>
-        </nav>
+        </Modal>
+      )}
+      {metadata}
+      {manual ? (
+        <InjuryEditor
+          value={d.injury}
+          onChange={(injury) => onChange({ ...d, injury })}
+        />
+      ) : d.injury ? (
+        <button
+          className="live-injury-chip"
+          onClick={() => setInjuryOpen(true)}
+        >
+          <HeartPulse size={14} /> Pain noted
+          {d.injury.area ? ` · ${d.injury.area}` : ""}
+          <ChevronDown size={14} />
+        </button>
+      ) : null}
+      {injuryOpen && (
+        <Modal
+          title="Injury / pain"
+          className="workout-injury-modal"
+          onClose={() => setInjuryOpen(false)}
+        >
+          <InjuryEditor
+            expanded
+            value={d.injury}
+            onChange={(injury) => onChange({ ...d, injury })}
+          />
+        </Modal>
+      )}
+      {focusMode && lineupOpen && (
+        <Modal
+          title="Workout exercises"
+          className="workout-lineup-modal"
+          onClose={() => setLineupOpen(false)}
+        >
+          <nav
+            className="focus-exercise-picker focus-lineup"
+            aria-label="Workout exercises"
+          >
+            <div className="focus-lineup-items" id="workout-exercise-lineup">
+              {d.exercises.map((entry, index) => {
+                const done = entry.sets.filter((row) => row.done).length;
+                return (
+                  <button
+                    key={entry.exerciseId}
+                    type="button"
+                    aria-current={
+                      entry.exerciseId === activeId ? "step" : undefined
+                    }
+                    aria-label={`Show ${exercises.find((x) => x.id === entry.exerciseId)?.name}: ${done} of ${entry.sets.length} sets complete`}
+                    onClick={(event) =>
+                      chooseExercise(entry.exerciseId, event.detail === 0)
+                    }
+                  >
+                    <span className="lineup-position">
+                      {done === entry.sets.length ? (
+                        <Check size={14} />
+                      ) : (
+                        index + 1
+                      )}
+                    </span>
+                    <span>
+                      {exercises.find((x) => x.id === entry.exerciseId)?.name}
+                    </span>
+                    <small>
+                      {done}/{entry.sets.length}
+                    </small>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        </Modal>
       )}
       {d.programContext && (
         <div className="program-session-note">
@@ -727,43 +978,75 @@ export default function WorkoutLogger({
           </span>
         </div>
       )}
-      <div className="workout-summary">
-        {!manual && (
-          <div>
-            <Clock3 size={18} />
-            <span>
-              ELAPSED
-              <strong>
-                {time(
-                  Math.max(0, (now - new Date(d.startedAt).getTime()) / 1000),
-                )}
-              </strong>
-            </span>
-          </div>
-        )}
-        <div>
-          <Dumbbell size={18} />
+      {!manual ? (
+        <div
+          className="workout-summary live-session-totals"
+          aria-label="Session totals"
+        >
           <span>
-            {manual ? "ENTRIES TO LOG" : "ENTRIES DONE"}
+            <Clock3 size={14} aria-hidden="true" />
+            <strong>
+              {time(
+                Math.max(0, (now - new Date(d.startedAt).getTime()) / 1000),
+              )}
+            </strong>
+            <small>elapsed</small>
+          </span>
+          <span>
             <strong>
               {completed}
-              {!manual && <small> / {allSets.length}</small>}
+              <small> / {allSets.length}</small>
             </strong>
+            <small>sets</small>
           </span>
-        </div>
-        <div>
-          <TrendingUp size={18} />
           <span>
-            {cardioOnly ? "CARDIO TIME" : "VOLUME"}
             <strong>
               {cardioOnly
                 ? num(cardioSeconds / 60, 1)
                 : num(toDisplay(workingVolume, unit))}
-              <small> {cardioOnly ? "min" : unitLabel(unit)}</small>
             </strong>
+            <small>{cardioOnly ? "min cardio" : unitLabel(unit)}</small>
           </span>
         </div>
-      </div>
+      ) : (
+        <div className="workout-summary">
+          {!manual && (
+            <div>
+              <Clock3 size={18} />
+              <span>
+                ELAPSED
+                <strong>
+                  {time(
+                    Math.max(0, (now - new Date(d.startedAt).getTime()) / 1000),
+                  )}
+                </strong>
+              </span>
+            </div>
+          )}
+          <div>
+            <Dumbbell size={18} />
+            <span>
+              {manual ? "ENTRIES TO LOG" : "ENTRIES DONE"}
+              <strong>
+                {completed}
+                {!manual && <small> / {allSets.length}</small>}
+              </strong>
+            </span>
+          </div>
+          <div>
+            <TrendingUp size={18} />
+            <span>
+              {cardioOnly ? "CARDIO TIME" : "VOLUME"}
+              <strong>
+                {cardioOnly
+                  ? num(cardioSeconds / 60, 1)
+                  : num(toDisplay(workingVolume, unit))}
+                <small> {cardioOnly ? "min" : unitLabel(unit)}</small>
+              </strong>
+            </span>
+          </div>
+        </div>
+      )}
       {!d.exercises.length && (
         <Empty
           title="Start with your first exercise"
@@ -791,15 +1074,24 @@ export default function WorkoutLogger({
           latestWeight === undefined
             ? undefined
             : toDisplay(latestWeight, exerciseUnit);
-        const prev = previousSets(
-            manual
-              ? s.workouts.filter(
-                  (w) =>
-                    localDate(w.startedAt) <= (d as ManualDraft).performedOn,
-                )
-              : s.workouts,
-            e.exerciseId,
-          ),
+        const historyBefore = manual
+          ? new Date(
+              `${(d as ManualDraft).performedOn}T${(d as ManualDraft).finishedAt}:59`,
+            ).getTime()
+          : Date.parse(d.startedAt);
+        const comparisonHistory = s.workouts.filter(
+          (workout) =>
+            workout.id !== d.id &&
+            Date.parse(workout.completedAt) <= historyBefore &&
+            workout.gymId === d.gymId,
+        );
+        const lastSession = lastExerciseSession(
+          comparisonHistory,
+          e.exerciseId,
+          historyBefore,
+          d.id,
+        );
+        const prev = lastSession?.sets ?? [],
           recentWeights = recentExerciseWeights(
             s.workouts,
             e.exerciseId,
@@ -816,13 +1108,45 @@ export default function WorkoutLogger({
             focusedExercise !== e.exerciseId);
         const target = sessionTarget(s, d, e);
         const advice =
-          target && !cardio
+          target && !cardio && !timed
             ? progression(
-                s.workouts,
+                comparisonHistory,
                 { ...target, exerciseId: e.exerciseId, notes: e.notes },
                 progressionIncrement(s, e.exerciseId),
               )
             : null;
+        const targetPaused =
+          Boolean(d.injury) ||
+          latestExerciseWasLimited(comparisonHistory, e.exerciseId);
+        const lighterSession = Boolean(
+          d.programContext &&
+          (d.programContext.loadPercent !== 100 ||
+            d.programContext.setsPercent !== 100),
+        );
+        const firstWorkingSet = prev.find((row) => row.kind === "normal");
+        const repAim =
+          target &&
+          firstWorkingSet &&
+          firstWorkingSet.reps >= target.repMin &&
+          firstWorkingSet.reps < target.repMax
+            ? firstWorkingSet.reps + 1
+            : null;
+        const loadText = (weight: number) =>
+          bodyweight && weight === 0
+            ? "bodyweight"
+            : `${bodyweight ? "+" : ""}${num(toDisplay(weight, exerciseUnit), 2)} ${unitLabel(exerciseUnit)}`;
+        const nextSet = e.sets.findIndex((row) => !row.done);
+        const exerciseOptions = (
+          <button
+            type="button"
+            className="icon-btn exercise-options-trigger"
+            aria-label={`${exercise.name} exercise options`}
+            aria-haspopup="dialog"
+            onClick={() => setExerciseMenu(e.exerciseId)}
+          >
+            <MoreHorizontal size={19} />
+          </button>
+        );
         return (
           <section
             className={
@@ -837,16 +1161,12 @@ export default function WorkoutLogger({
             key={e.exerciseId}
             hidden={focusMode && e.exerciseId !== activeId}
             id={`movement-${e.exerciseId}`}
-            onMouseDownCapture={(event) => {
-              const button = (event.target as Element).closest("button");
-              if (!button) return;
-              // WebKit does not focus tapped buttons by default. Keep this card open
-              // until its action runs instead of hiding it as the input blurs.
-              event.preventDefault();
-              button.focus({ preventScroll: true });
+            onFocusCapture={(event) => {
+              if ((event.target as Element).matches("input, select, textarea"))
+                setFocusedExercise(e.exerciseId);
             }}
-            onFocusCapture={() => setFocusedExercise(e.exerciseId)}
             onBlurCapture={(event) => {
+              if (pointerButtonExercise.current === e.exerciseId) return;
               if (
                 !event.currentTarget.contains(
                   event.relatedTarget as Node | null,
@@ -856,6 +1176,23 @@ export default function WorkoutLogger({
             }}
           >
             <div className="workout-exercise-head">
+              {focusMode && (
+                <button
+                  type="button"
+                  className="focus-step-button previous-step"
+                  aria-label="Previous exercise"
+                  disabled={activeIndex <= 0}
+                  onClick={(event) =>
+                    chooseExercise(
+                      d.exercises[activeIndex - 1].exerciseId,
+                      event.detail === 0,
+                    )
+                  }
+                >
+                  <ArrowLeft size={17} />
+                  <span>Previous</span>
+                </button>
+              )}
               <span className="exercise-icon">
                 {!manual && doneSets === e.sets.length ? (
                   <Check size={23} />
@@ -864,12 +1201,31 @@ export default function WorkoutLogger({
                 )}
               </span>
               <div className="exercise-title">
+                {focusMode && (
+                  <small className="exercise-position">
+                    Exercise {i + 1} of {d.exercises.length}
+                  </small>
+                )}
                 <h3>
                   <button
                     className="exercise-accordion-toggle"
-                    aria-expanded={!collapsed}
-                    aria-controls={`exercise-body-${e.exerciseId}`}
+                    aria-label={
+                      focusMode
+                        ? `Choose exercise: ${exercise.name}, ${i + 1} of ${d.exercises.length}`
+                        : undefined
+                    }
+                    aria-haspopup={focusMode ? "dialog" : undefined}
+                    aria-expanded={focusMode ? lineupOpen : !collapsed}
+                    aria-controls={
+                      focusMode
+                        ? "workout-exercise-lineup"
+                        : `exercise-body-${e.exerciseId}`
+                    }
                     onClick={() => {
+                      if (focusMode) {
+                        setLineupOpen(true);
+                        return;
+                      }
                       setExpanded((previous) => ({
                         ...previous,
                         [e.exerciseId]:
@@ -899,60 +1255,43 @@ export default function WorkoutLogger({
                   </span>
                 </p>
               </div>
-              <div className="exercise-actions" hidden={collapsed}>
-                {cardio && (
-                  <div
-                    className="unit-switch compact"
-                    role="group"
-                    aria-label={`${exercise.name} distance unit`}
-                  >
-                    {(["km", "mi"] as const).map((next) => (
-                      <button
-                        key={next}
-                        aria-pressed={distanceUnit === next}
-                        className={distanceUnit === next ? "selected" : ""}
-                        onClick={() => onPreferences({ distanceUnit: next })}
-                      >
-                        {next}
-                      </button>
-                    ))}
-                  </div>
-                )}
+              {focusMode ? (
                 <button
-                  className="text-btn swap-exercise"
-                  aria-label={`Swap ${exercise.name}`}
-                  onClick={() => setPicker(i)}
+                  type="button"
+                  className="focus-step-button next-step"
+                  aria-label="Next exercise"
+                  disabled={activeIndex >= d.exercises.length - 1}
+                  onClick={(event) =>
+                    chooseExercise(
+                      d.exercises[activeIndex + 1].exerciseId,
+                      event.detail === 0,
+                    )
+                  }
                 >
-                  <Repeat2 size={15} />
-                  Swap
+                  <ArrowRight size={17} />
+                  <span>Next</span>
                 </button>
-                {i > 0 && (
-                  <button
-                    className="icon-btn"
-                    aria-label={`Move ${exercise.name} up`}
-                    onClick={() => {
-                      const a = [...d.exercises];
-                      [a[i], a[i - 1]] = [a[i - 1], a[i]];
-                      onChange({ ...d, exercises: a });
-                    }}
-                  >
-                    <ChevronUp size={16} />
-                  </button>
-                )}
-                <button
-                  className="icon-btn remove-exercise"
-                  title={`Remove ${exercise.name} from this workout`}
-                  aria-label={`Remove ${exercise.name}`}
-                  onClick={() => {
-                    if (!manual && e.sets.some((set) => set.done)) setRemove(i);
-                    else removeExercise(i);
-                  }}
-                >
-                  <X size={17} />
-                </button>
-              </div>
+              ) : (
+                exerciseOptions
+              )}
             </div>
-            <div id={`exercise-body-${e.exerciseId}`} hidden={collapsed}>
+            <div
+              id={`exercise-body-${e.exerciseId}`}
+              hidden={collapsed}
+              onPointerDownCapture={(event) => {
+                if ((event.target as Element).closest("button"))
+                  pointerButtonExercise.current = e.exerciseId;
+              }}
+              onClick={() => {
+                if (pointerButtonExercise.current === e.exerciseId) {
+                  pointerButtonExercise.current = null;
+                  setFocusedExercise(null);
+                }
+              }}
+              onPointerCancelCapture={() => {
+                pointerButtonExercise.current = null;
+              }}
+            >
               {!cardio &&
                 !timed &&
                 supportsMachineSetup(exercise) &&
@@ -965,31 +1304,40 @@ export default function WorkoutLogger({
                     onEdit={() => setSetupFor(e.exerciseId)}
                   />
                 )}
-              <LastSessionPreview
-                exercise={exercise}
-                unit={exerciseUnit}
-                session={lastExerciseSession(
-                  s.workouts,
-                  e.exerciseId,
-                  manual
-                    ? new Date(
-                        `${(d as ManualDraft).performedOn}T${(d as ManualDraft).finishedAt}:59`,
-                      ).getTime()
-                    : Date.parse(d.startedAt),
-                  d.id,
-                )}
-              />
-              {!manual && advice?.mode === "increase" && (
-                <div className="overload-tip">
-                  <TrendingUp size={15} />
+              {!manual && !cardio && !timed && (
+                <div
+                  className="live-exercise-target"
+                  data-kind={targetPaused ? "paused" : "target"}
+                >
+                  {targetPaused ? (
+                    <HeartPulse size={14} />
+                  ) : (
+                    <TrendingUp size={14} />
+                  )}
                   <span>
-                    Ready to try{" "}
-                    <strong>
-                      {num(toDisplay(advice.weight, exerciseUnit), 2)}{" "}
-                      {unitLabel(exerciseUnit)}
-                      {bodyweight ? " added" : ""}
-                    </strong>
-                    . Aim for {target?.repMin} controlled reps.
+                    {targetPaused ? (
+                      "Targets paused · pain noted"
+                    ) : lighterSession ? (
+                      "Lighter session · follow your planned loads"
+                    ) : advice?.mode === "increase" ? (
+                      <>
+                        Next step:{" "}
+                        <strong>
+                          {loadText(advice.weight)} × {target?.repMin}
+                        </strong>
+                      </>
+                    ) : repAim && firstWorkingSet ? (
+                      <>
+                        Aim for{" "}
+                        <strong>
+                          {repAim} reps at {loadText(firstWorkingSet.weight)}
+                        </strong>
+                      </>
+                    ) : firstWorkingSet ? (
+                      "Build on your last session with control"
+                    ) : (
+                      "Build your baseline · start with a comfortable load"
+                    )}
                   </span>
                 </div>
               )}
@@ -1000,6 +1348,7 @@ export default function WorkoutLogger({
                   }
                 >
                   <div className="cardio-entry-heading">
+                    {focusMode && exerciseOptions}
                     <Activity size={16} />
                     <span>
                       {timed
@@ -1105,35 +1454,42 @@ export default function WorkoutLogger({
               ) : (
                 <>
                   {" "}
-                  <details className="load-convention">
-                    <summary>
-                      {bodyweight
-                        ? "Added weight · 0 means bodyweight"
-                        : exerciseLoadConvention(exercise)?.short}
-                    </summary>
-                    <p>{exerciseLoadConvention(exercise)?.hint}</p>
-                  </details>
                   <div className="set-table">
                     <div className="set-table-head">
                       <span>SET</span>
                       <span>PREVIOUS</span>
-                      <span>
-                        {bodyweight ? "ADDED " : ""}
-                        {unitLabel(exerciseUnit).toUpperCase()}
-                        {exercise.equipment === "Dumbbell" ? " EACH" : ""}
+                      <span className="set-weight-heading">
+                        {bodyweight ? <small>ADDED</small> : null}
+                        {focusMode && activeId === e.exerciseId
+                          ? weightUnitControl
+                          : unitLabel(exerciseUnit).toUpperCase()}
+                        {exercise.equipment === "Dumbbell" ? (
+                          <small>EACH</small>
+                        ) : null}
                       </span>
                       <span>REPS</span>
-                      <span />
+                      <span className="set-actions-heading">
+                        {focusMode && !collapsed ? exerciseOptions : null}
+                      </span>
                     </div>
                     {e.sets.map((v, j) => (
                       <div
                         className={
-                          "set-row " + (!manual && v.done ? "complete" : "")
+                          "set-row " +
+                          (!manual && v.done ? "complete" : "") +
+                          (!manual && !v.done && j === nextSet
+                            ? " next-set"
+                            : "")
                         }
                         key={v.id}
                         id={`entry-${v.id}`}
                         data-set-id={v.id}
                         data-exercise-id={e.exerciseId}
+                        aria-current={
+                          !manual && !v.done && j === nextSet
+                            ? "step"
+                            : undefined
+                        }
                       >
                         <select
                           className="set-type-select"
@@ -1151,9 +1507,43 @@ export default function WorkoutLogger({
                             "previous-set " + (!prev[j] ? "empty" : "")
                           }
                         >
-                          {prev[j]
-                            ? `${bodyweight && prev[j].weight === 0 ? "BW" : `${bodyweight ? "+" : ""}${num(toDisplay(prev[j].weight, exerciseUnit), 2)}`} × ${prev[j].reps}`
-                            : "—"}
+                          {prev[j] ? (
+                            <>
+                              <span className="previous-set-caption">
+                                Last:{" "}
+                              </span>
+                              {`${bodyweight && prev[j].weight === 0 ? "BW" : `${bodyweight ? "+" : ""}${num(toDisplay(prev[j].weight, exerciseUnit), 2)}`} × ${prev[j].reps}`}
+                              {!manual &&
+                                !targetPaused &&
+                                v.done &&
+                                v.kind === "normal" &&
+                                prev[j].kind === "normal" &&
+                                (v.weight === prev[j].weight &&
+                                v.reps > prev[j].reps ? (
+                                  <small className="set-improvement">
+                                    +{v.reps - prev[j].reps}{" "}
+                                    {v.reps - prev[j].reps === 1
+                                      ? "rep"
+                                      : "reps"}
+                                  </small>
+                                ) : v.weight > prev[j].weight &&
+                                  v.reps >= prev[j].reps ? (
+                                  <small className="set-improvement">
+                                    +
+                                    {num(
+                                      toDisplay(
+                                        v.weight - prev[j].weight,
+                                        exerciseUnit,
+                                      ),
+                                      2,
+                                    )}{" "}
+                                    {unitLabel(exerciseUnit)}
+                                  </small>
+                                ) : null)}
+                            </>
+                          ) : (
+                            "—"
+                          )}
                         </span>
                         <WorkoutNumber
                           key={exerciseUnit}
@@ -1229,8 +1619,29 @@ export default function WorkoutLogger({
                 <Plus size={14} />
                 {timed ? "Add hold" : cardio ? "Add interval" : "Add set"}
               </button>
-              <details className="exercise-cues">
+              <details
+                className="exercise-cues"
+                id={`exercise-tools-${e.exerciseId}`}
+              >
                 <summary>Notes, cues & tools</summary>
+                <LastSessionPreview
+                  exercise={exercise}
+                  unit={exerciseUnit}
+                  session={lastSession}
+                />
+
+                {!cardio && !timed && (
+                  <>
+                    <details className="load-convention">
+                      <summary>
+                        {bodyweight
+                          ? "Added weight · 0 means bodyweight"
+                          : exerciseLoadConvention(exercise)?.short}
+                      </summary>
+                      <p>{exerciseLoadConvention(exercise)?.hint}</p>
+                    </details>
+                  </>
+                )}
                 {!cardio && !timed && (
                   <div className="exercise-session-tools">
                     <button
@@ -1310,97 +1721,128 @@ export default function WorkoutLogger({
                 <p>{exercise.instructions}</p>
               </details>
             </div>
+            {focusMode && (
+              <div className="focused-exercise-footer">
+                {complete && (
+                  <div className="exercise-logged-note" role="status">
+                    <Check size={15} />
+                    <strong>
+                      {e.sets.length}{" "}
+                      {timed ? "holds" : cardio ? "intervals" : "sets"} logged
+                    </strong>
+                    <button
+                      className="text-btn"
+                      onClick={() => {
+                        setExpanded((previous) => ({
+                          ...previous,
+                          [e.exerciseId]: collapsed,
+                        }));
+                        setFocusedExercise(null);
+                      }}
+                    >
+                      {collapsed ? "Review sets" : "Collapse"}
+                    </button>
+                    {collapsed && exerciseOptions}
+                  </div>
+                )}
+              </div>
+            )}
           </section>
         );
       })}
       {d.routineId && (
-        <section className="card session-suggestions">
-          <div className="suggestions-heading">
-            <div>
-              <span className="eyebrow">YOUR NEXT MOVEMENT</span>
-              <h3>
-                Suggestions for{" "}
-                {s.routines.find((r) => r.id === d.routineId)?.name ?? d.name}
-              </h3>
-              <p>
-                Your history, routine and available equipment. Add only what you
-                want to do.
-              </p>
-            </div>
-            <button
-              className="icon-btn"
-              aria-label="Choose gym equipment"
-              onClick={() => setEquipmentOpen(true)}
-            >
-              <SlidersHorizontal size={18} />
-            </button>
-          </div>
-          <div className="suggestion-list">
-            {suggestions.map(({ exercise, reason }) => (
-              <article key={exercise.id}>
-                <span className="exercise-icon">
-                  <ExerciseVisual exercise={exercise} size={28} />
-                </span>
-                <div>
-                  <h4>{exercise.name}</h4>
-                  <p>
-                    {exercise.equipment} · {exercise.muscle}
-                  </p>
-                  <small>{reason}</small>
+        <section
+          className="card session-suggestions"
+          data-expanded={suggestionsOpen}
+        >
+          <button
+            type="button"
+            className="suggestions-toggle"
+            aria-expanded={suggestionsOpen}
+            aria-controls={suggestionsPanelId}
+            onClick={() => setSuggestionsFor(suggestionsOpen ? null : d.id)}
+          >
+            <span>
+              Exercise suggestions <small>{suggestions.length}</small>
+            </span>
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+          <div id={suggestionsPanelId} hidden={!suggestionsOpen}>
+            {suggestionsOpen && (
+              <>
+                <div className="suggestions-heading">
+                  <h3 className="sr-only">Exercise suggestions</h3>
+                  <button
+                    className="icon-btn"
+                    aria-label="Choose gym equipment"
+                    onClick={() => setEquipmentOpen(true)}
+                  >
+                    <SlidersHorizontal size={18} />
+                  </button>
                 </div>
-                <button
-                  className="btn secondary"
-                  disabled={d.exercises.length >= 40}
-                  aria-label={`Add suggested ${exercise.name}`}
-                  onClick={() => addSuggested(exercise.id)}
-                >
-                  <Plus size={16} />
-                  <span>Add</span>
-                </button>
-                <button
-                  className="icon-btn"
-                  aria-label={`Dismiss suggestion ${exercise.name}`}
-                  onClick={() =>
-                    onChange({
-                      ...d,
-                      dismissedSuggestions: [
-                        ...(d.dismissedSuggestions ?? []),
-                        exercise.id,
-                      ],
-                    })
-                  }
-                >
-                  <X size={16} />
-                </button>
-              </article>
-            ))}
+                <div className="suggestion-list">
+                  {suggestions.map(({ exercise, reason }) => (
+                    <article key={exercise.id}>
+                      <span className="exercise-icon">
+                        <ExerciseVisual exercise={exercise} size={28} />
+                      </span>
+                      <div>
+                        <h4>{exercise.name}</h4>
+                        <p>
+                          {exercise.equipment} · {exercise.muscle}
+                        </p>
+                        <small>{reason}</small>
+                      </div>
+                      <button
+                        className="btn secondary"
+                        disabled={d.exercises.length >= 40}
+                        aria-label={`Add suggested ${exercise.name}`}
+                        onClick={() => addSuggested(exercise.id)}
+                      >
+                        <Plus size={16} />
+                        <span>Add</span>
+                      </button>
+                      <button
+                        className="icon-btn"
+                        aria-label={`Dismiss suggestion ${exercise.name}`}
+                        onClick={() =>
+                          onChange({
+                            ...d,
+                            dismissedSuggestions: [
+                              ...(d.dismissedSuggestions ?? []),
+                              exercise.id,
+                            ],
+                          })
+                        }
+                      >
+                        <X size={16} />
+                      </button>
+                    </article>
+                  ))}
+                </div>
+                {!suggestions.length && (
+                  <p className="suggestions-empty">
+                    {availableEquipment(s).length
+                      ? "No more suggestions."
+                      : "Select gym equipment for suggestions."}
+                  </p>
+                )}
+              </>
+            )}
           </div>
-          {!suggestions.length && (
-            <p className="suggestions-empty">
-              {availableEquipment(s).length
-                ? "Your lineup is covered. Search the library for anything else you want to add."
-                : "Choose your gym equipment to see matching movements."}
-            </p>
-          )}
         </section>
       )}
-      <div className="workout-end">
-        <p>
-          W · Warm-up &nbsp; D · Drop set &nbsp; F · Failure
-          <br />
-          {manual
-            ? "Every set row is included. Remove any sets you didn’t perform. This entry saves as a draft until you choose Save workout."
-            : autoLog
-              ? "Enter weight and reps to log each set. Leave unused rows blank."
-              : "Tick each set after you finish. Your progress saves automatically."}
-        </p>
-        {manual && completed > 0 && (
-          <button className="btn secondary" onClick={finish}>
-            <Check size={16} />
-            {editing ? "Save changes" : "Save workout"}
-          </button>
-        )}
-      </div>
+      {manual && (
+        <div className="workout-end">
+          <p>Remove unused rows before saving.</p>
+          {completed > 0 && (
+            <button className="btn secondary" onClick={finish}>
+              <Check size={16} />
+              {editing ? "Save changes" : "Save workout"}
+            </button>
+          )}
+        </div>
+      )}
       {picker !== null && (
         <ExercisePicker
           recentIds={recentExerciseIds(s.workouts)}
@@ -1536,15 +1978,30 @@ export default function WorkoutLogger({
           role="region"
           aria-label="Workout completion"
         >
+          <button
+            type="button"
+            className="btn secondary live-add-exercise"
+            disabled={d.exercises.length >= 40}
+            onClick={() => setPicker("add")}
+          >
+            <Plus size={15} />
+            Add exercise
+          </button>
           <div className="workout-finish-copy">
-            <strong>
-              {!allSets.length
-                ? "Add exercises to begin"
-                : completed === allSets.length
-                  ? "All entries logged"
-                  : `${completed} / ${allSets.length} entries logged`}
-            </strong>
-            {saveStatus ?? <small>Your progress saves automatically</small>}
+            {undoControl || (
+              <>
+                <strong className="banner-progress-full">
+                  {!allSets.length
+                    ? "Add exercises to begin"
+                    : completed === allSets.length
+                      ? "All entries logged"
+                      : `${completed} / ${allSets.length} entries logged`}
+                </strong>
+                <strong className="banner-progress-short">
+                  {completed}/{allSets.length} sets
+                </strong>
+              </>
+            )}
           </div>
           <button
             className="btn primary"

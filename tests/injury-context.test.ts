@@ -73,7 +73,12 @@ it("keeps actual activity, attendance and working sets while excluding limited s
   )!;
   expect(movement.snapshots).toHaveLength(2);
   const graph = overallBodyweightStrength(state, EXERCISES, 28, now);
-  expect(graph.strength.at(-1)?.date).toBe("2025-06-13");
+  expect(graph.strength.map((point) => point.date)).toEqual([
+    "2025-06-06",
+    "2025-06-13",
+  ]);
+  expect(graph.strengthChange).toBeCloseTo((65 / 60 - 1) * 100);
+  expect(graph.waitingLifts).toEqual([]);
   expect(graph.injuryEvents).toEqual([
     { workoutId: limited.id, date: "2025-06-15", name: limited.name, injury },
   ]);

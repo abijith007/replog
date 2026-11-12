@@ -2,6 +2,12 @@ import type { Page } from "@playwright/test";
 
 /** Use the current navigation contract while keeping regression tests about their domain. */
 export async function visitSection(page: Page, name: string) {
+  name = name === "Overview" ? "Home" : name === "Routines" ? "Workout" : name;
+  const leaveWorkout = page.getByRole("button", {
+    name: "Save and leave workout",
+    exact: true,
+  });
+  if (await leaveWorkout.isVisible()) await leaveWorkout.click();
   await page
     .getByRole("button", { name: "Open settings", exact: true })
     .waitFor({ state: "visible" });
@@ -44,7 +50,7 @@ export async function visitSection(page: Page, name: string) {
 export async function workoutControl(page: Page, name: string) {
   if (
     name === "Focus mode" &&
-    (await page.locator(".focus-exercise-picker").isVisible())
+    (await page.locator(".workout-page.focus-mode").isVisible())
   )
     return;
   const button = page.getByRole("button", { name, exact: true });
@@ -61,5 +67,26 @@ export async function workoutControl(page: Page, name: string) {
       name: name === "Focus mode" ? "Focus on one exercise" : name,
       exact: true,
     })
+    .click();
+}
+
+export async function chooseWorkoutExercise(page: Page, name: string) {
+  await page.getByRole("button", { name: /^Choose exercise:/ }).click();
+  await page
+    .getByRole("button", { name: new RegExp(`^Show ${name}:`) })
+    .click();
+}
+
+export async function workoutExerciseAction(
+  page: Page,
+  name: string,
+  action: "Swap" | "Remove",
+) {
+  await page
+    .getByRole("button", { name: `${name} exercise options`, exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: `${action} ${name}`, exact: true })
     .click();
 }

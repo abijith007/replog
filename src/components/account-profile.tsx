@@ -59,7 +59,6 @@ export default function AccountProfile({
       <div className="card-heading">
         <div>
           <h2>Account</h2>
-          <p>Your profile and sign-in details.</p>
         </div>
         <span className="soft-icon">
           <UserRound size={20} />
@@ -164,7 +163,7 @@ export default function AccountProfile({
           <dd>{user.username || "Not set"}</dd>
         </div>
       </dl>
-      <p className="fineprint">Sign in with your email or username.</p>
+
       <div className="sample-actions">
         <button className="btn primary" onClick={() => setEditing(true)}>
           <Pencil size={16} />
@@ -209,7 +208,7 @@ function ProfileEditor({
   return (
     <Modal
       title="Edit profile"
-      subtitle="Update your name, email, and username."
+
       onClose={() => {
         if (!busy) onClose();
       }}
@@ -296,8 +295,7 @@ function ProfileEditor({
           {emailChanged && (
             <>
               <p className="account-email-note">
-                You’ll sign in with this email next time. Your workouts stay
-                with this account. Saving signs out your other devices.
+                Use the new email next time. Saving signs out other devices.
               </p>
               <label>
                 Current password

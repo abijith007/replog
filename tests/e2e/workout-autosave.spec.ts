@@ -43,9 +43,7 @@ async function seed(page: Page, empty = false) {
     ).ok(),
   ).toBe(true);
   await page.goto("/");
-  await expect(page.locator(".sync-status")).toContainText(
-    "Synced",
-  );
+  await expect(page.locator(".sync-status")).toContainText("Synced");
   return state;
 }
 
@@ -54,10 +52,11 @@ test("exercise additions and focused input changes autosave and resume without f
 }) => {
   const before = await seed(page, true);
   await page.locator(".resume-banner").click();
+  await page.locator(".session-suggestions > .suggestions-toggle").click();
   await page
     .getByRole("button", { name: "Add suggested Bench Press", exact: true })
     .click();
-  await expect(page.locator(".workout-save-status")).toHaveText("Synced");
+  await expect(page.locator(".workout-save-status")).toHaveText("Saved");
   expect((await remote(page)).draft?.exercises).toHaveLength(1);
   await page
     .getByLabel("Bench Press set 1 weight", { exact: true })
@@ -65,7 +64,7 @@ test("exercise additions and focused input changes autosave and resume without f
   const reps = page.getByLabel("Bench Press set 1 reps", { exact: true });
   await reps.fill("9");
   await expect(reps).toBeFocused();
-  await expect(page.locator(".workout-save-status")).toHaveText("Synced");
+  await expect(page.locator(".workout-save-status")).toHaveText("Saved");
   const saved = await remote(page);
   expect(saved.draft?.exercises[0].sets[0]).toMatchObject({
     weight: 42.5,
@@ -87,7 +86,7 @@ test("exercise additions and focused input changes autosave and resume without f
   await page
     .getByRole("button", { name: "Remove exercise and sets", exact: true })
     .click();
-  await expect(page.locator(".workout-save-status")).toHaveText("Synced");
+  await expect(page.locator(".workout-save-status")).toHaveText("Saved");
   expect((await remote(page)).draft?.exercises).toHaveLength(0);
 });
 
@@ -109,9 +108,7 @@ test("an accepted save with a lost response resumes without a false conflict", a
   );
   await page.unroute("**/api/state");
   await page.reload();
-  await expect(page.locator(".sync-status")).toContainText(
-    "Synced",
-  );
+  await expect(page.locator(".sync-status")).toContainText("Synced");
   await expect(
     page.getByRole("dialog", { name: "Choose which changes to keep" }),
   ).toHaveCount(0);
@@ -164,7 +161,7 @@ test("completed-workout entry autosaves a draft while keeping the live workout",
     .selectOption(before.routines[0].id);
   await page.getByLabel("Bench Press set 1 weight", { exact: true }).fill("50");
   await page.getByLabel("Bench Press set 1 reps", { exact: true }).fill("12");
-  await expect(page.locator(".workout-save-status")).toHaveText("Synced");
+  await expect(page.locator(".workout-save-status")).toHaveText("Saved");
   const saved = await remote(page);
   expect(saved.manualDraft?.exercises[0].sets[0]).toMatchObject({
     weight: 50,

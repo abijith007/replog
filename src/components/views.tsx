@@ -2,11 +2,12 @@
 import { performanceEligible } from "@/lib/workout-context";
 import ExerciseVisual from "./exercise-visual";
 import type { User } from "./auth-screen";
-import WorkoutFeedCard from "./workout-feed-card";
+import HistorySessionRow from "./history-session-row";
 import SearchField from "./search-field";
 import BodyweightStrength from "./bodyweight-strength";
 import type { TrainingPeriod } from "@/lib/training-overview";
 import TrainingAnalytics from "./training-analytics";
+import { qualifiesForStrength } from "@/lib/strength-sets";
 import ProgressFocus from "./progress-focus";
 import { exerciseLoadLabel, exerciseLoadConvention } from "@/lib/exercise-load";
 import { repRangeBests } from "@/lib/rep-range-bests";
@@ -14,6 +15,7 @@ import RepRangeBestCards from "./rep-range-bests";
 import MachineSetupEditor, { MachineSetupSummary } from "./machine-setup";
 import { supportsMachineSetup } from "@/lib/machine-setups";
 import { useState, useRef, useEffect, useMemo } from "react";
+import { useViewState } from "./view-memory";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -128,7 +130,7 @@ export function RoutinesView({
         </p>
         <div className="routine-primary-actions">
           <button
-            className="btn primary routine-start"
+            className="btn secondary routine-start"
             aria-label="Start routine"
             onClick={() => start(r.id)}
           >
@@ -178,8 +180,8 @@ export function RoutinesView({
         )}
         <details className="routine-options">
           <summary>
+            <MoreHorizontal size={16} aria-hidden="true" />
             More options
-            <ChevronRight size={16} />
           </summary>
           <div className="routine-secondary-tools">
             {r.exercises.length > 0 && (
@@ -237,10 +239,9 @@ export function RoutinesView({
         <div>
           <h1>
             <span className="hub-mobile-title">Workout</span>
-            <span className="hub-desktop-title">Your routines</span>
+            <span className="hub-desktop-title">Workout</span>
             <span className="green-dot">.</span>
           </h1>
-          <p>Your routines and quick logging.</p>
         </div>
         <div className="hub-routine-actions">
           <button className="btn secondary" onClick={() => edit()}>
@@ -257,14 +258,34 @@ export function RoutinesView({
         </div>
       </div>
       <div className="workout-hub-start">
-        <button className="btn primary" onClick={onEmpty}>
+        <button
+          className="btn primary workout-launch-primary"
+          onClick={onEmpty}
+          aria-label={s.draft ? "Resume workout" : "Start empty workout"}
+        >
           <Play size={17} />
-          {s.draft ? "Resume workout" : "Start empty workout"}
+          <span className="launcher-label-full">
+            {s.draft ? "Resume workout" : "Start empty workout"}
+          </span>
+          <span className="launcher-label-short" aria-hidden="true">
+            {s.draft ? "Resume" : "Start empty"}
+          </span>
           <ArrowRight size={17} />
         </button>
-        <button className="btn secondary" onClick={onLog}>
+        <button
+          className="btn secondary"
+          onClick={onLog}
+          aria-label={
+            s.manualDraft ? "Continue workout entry" : "Log completed workout"
+          }
+        >
           <Plus size={16} />
-          {s.manualDraft ? "Continue workout entry" : "Log completed workout"}
+          <span className="launcher-label-full">
+            {s.manualDraft ? "Continue workout entry" : "Log completed workout"}
+          </span>
+          <span className="launcher-label-short" aria-hidden="true">
+            {s.manualDraft ? "Continue workout" : "Log completed"}
+          </span>
         </button>
       </div>
       <div className="workout-hub-library">
@@ -342,7 +363,7 @@ export function RoutinesView({
               Other routines{" "}
               <span>{s.routines.filter((r) => !r.days.length).length}</span>
             </summary>
-            <p>Saved in your library, outside the repeating weekly plan.</p>
+            <p>Unscheduled routines.</p>
             <div className="routine-grid">
               {s.routines.filter((r) => !r.days.length).map(routineCard)}
             </div>
@@ -362,10 +383,13 @@ export function ExercisesView({
   create: () => void;
   pageSize?: number;
 }) {
-  const [q, setQ] = useState(""),
-    [pageIndex, setPageIndex] = useState(0),
-    [muscle, setMuscle] = useState("All muscles"),
-    [equipment, setEquipment] = useState("All equipment");
+  const [q, setQ] = useViewState("library-query", ""),
+    [pageIndex, setPageIndex] = useViewState("library-page", 0),
+    [muscle, setMuscle] = useViewState("library-muscle", "All muscles"),
+    [equipment, setEquipment] = useViewState(
+      "library-equipment",
+      "All equipment",
+    );
   const filtered = exercises.filter(
     (e) =>
       matchesExercise(e, q) &&
@@ -381,11 +405,9 @@ export function ExercisesView({
     <>
       <div className="intro-row">
         <div>
-          <span className="eyebrow">FIND YOUR MOVEMENT</span>
           <h1>
-            The exercise library<span className="green-dot">.</span>
+            Exercises<span className="green-dot">.</span>
           </h1>
-          <p>Good movements. Strong foundations. Endless combinations.</p>
         </div>
         <button className="btn primary" onClick={create}>
           <Plus size={17} />
@@ -504,6 +526,7 @@ export function HistoryView({
   onStepHistory,
   pageSize = 8,
   showCalendar = false,
+  onCalendarShown,
 }: {
   state: AppState;
   user: User;
@@ -517,12 +540,22 @@ export function HistoryView({
   onImport: () => void;
   pageSize?: number;
   showCalendar?: boolean;
+  onCalendarShown?: () => void;
 }) {
-  const [q, setQ] = useState(""),
-    [pageIndex, setPageIndex] = useState(0),
-    [month, setMonth] = useState(() => localDate().slice(0, 7)),
-    [calendar, setCalendar] = useState(localDate().slice(0, 7)),
+  const [q, setQ] = useViewState("history-query", ""),
+    [pageIndex, setPageIndex] = useViewState("history-page", 0),
+    [month, setMonth] = useViewState("history-month", () =>
+      localDate().slice(0, 7),
+    ),
+    [calendar, setCalendar] = useViewState(
+      "history-calendar",
+      localDate().slice(0, 7),
+    ),
     [more, setMore] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useViewState(
+    "history-calendar-open",
+    showCalendar || pageSize > 5,
+  );
   const secondaryAction = (action: () => void) => {
     setMore(false);
     action();
@@ -571,11 +604,14 @@ export function HistoryView({
   const list = useRef<HTMLDivElement>(null);
   const calendarRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    if (showCalendar)
+    if (showCalendar) {
+      setCalendarOpen(true);
       calendarRef.current?.scrollIntoView({
         block: "start",
         behavior: "instant",
       });
+      onCalendarShown?.();
+    }
   }, [showCalendar]);
   const page = Math.min(
     pageIndex,
@@ -583,22 +619,24 @@ export function HistoryView({
   );
   const first = new Date(calendar + "-01T12:00:00");
   const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const dayGroups = new Map<string, Workout[]>();
+  for (const workout of filtered.slice(
+    page * pageSize,
+    (page + 1) * pageSize,
+  )) {
+    const date = localDate(workout.startedAt);
+    dayGroups.set(date, [...(dayGroups.get(date) ?? []), workout]);
+  }
   return (
     <>
       <div className="intro-row history-intro">
         <div>
-          <span className="eyebrow history-desktop-only">
-            EVERY SESSION IS A STEP FORWARD
-          </span>
           <h1>
             <span className="history-desktop-only">
-              Your training story<span className="green-dot">.</span>
+              History<span className="green-dot">.</span>
             </span>
             <span className="history-mobile-only">History</span>
           </h1>
-          <p className="history-desktop-only">
-            The work you’ve put in, all in one place.
-          </p>
         </div>
         <div className="history-actions">
           <div className="history-secondary-actions history-desktop-only">
@@ -694,16 +732,49 @@ export function HistoryView({
             </div>
           </div>
           <div className="history-list" ref={list}>
-            {filtered.slice(page * pageSize, (page + 1) * pageSize).map((w) => (
-              <WorkoutFeedCard
-                key={w.id}
-                workout={w}
-                state={s}
-                exercises={exercises}
-                onOpen={() => detail(w)}
-                className="history-item"
-              />
-            ))}
+            {[...dayGroups].map(([date, sessions]) => {
+              const total = filtered.filter(
+                (workout) => localDate(workout.startedAt) === date,
+              ).length;
+              const label = new Date(date + "T12:00:00").toLocaleDateString(
+                undefined,
+                {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                },
+              );
+              return (
+                <section
+                  key={date}
+                  className="history-day-group"
+                  aria-label={label}
+                >
+                  <div className="history-day-heading">
+                    <h3>
+                      <time dateTime={date}>
+                        {date === localDate() ? "Today" : label}
+                      </time>
+                    </h3>
+                    <small>
+                      {sessions.length === total
+                        ? total
+                        : `${sessions.length} of ${total}`}{" "}
+                      {total === 1 ? "session" : "sessions"}
+                    </small>
+                  </div>
+                  {sessions.map((workout) => (
+                    <HistorySessionRow
+                      key={workout.id}
+                      workout={workout}
+                      state={s}
+                      onOpen={() => detail(workout)}
+                    />
+                  ))}
+                </section>
+              );
+            })}
           </div>
           <Pagination
             page={page}
@@ -748,7 +819,8 @@ export function HistoryView({
         <details
           ref={calendarRef}
           className="history-calendar"
-          open={showCalendar || pageSize > 5}
+          open={calendarOpen}
+          onToggle={(event) => setCalendarOpen(event.currentTarget.open)}
         >
           <summary>Calendar</summary>
           <aside className="card calendar-card">
@@ -831,12 +903,18 @@ export function ProgressView({
   onBodyProgress: () => void;
   onSteps: (view?: "log" | "trends") => void;
 }) {
-  const [period, setPeriod] = useState<TrainingPeriod>(28);
+  const [period, setPeriod] = useViewState<TrainingPeriod>(
+    "progress-period",
+    28,
+  );
   const logged = exercises.filter((e) =>
     s.workouts.some((w) => w.exercises.some((x) => x.exerciseId === e.id)),
   );
-  const [selected, setSelected] = useState(logged[0]?.id ?? "bench"),
-    [weeks, setWeeks] = useState(8);
+  const [selected, setSelected] = useViewState(
+      "progress-lift",
+      logged[0]?.id ?? "bench",
+    ),
+    [weeks, setWeeks] = useViewState("progress-weeks", 8);
   const data = weeklyVolumes(s, weeks);
   const cardioSelected =
     exercises.find((e) => e.id === selected)?.tracking === "cardio";
@@ -870,9 +948,7 @@ export function ProgressView({
     .flatMap((w) => {
       const sets = w.exercises
         .find((e) => e.exerciseId === selected)
-        ?.sets.filter(
-          (x) => x.done && x.kind !== "warmup" && x.weight > 0 && x.reps <= 12,
-        );
+        ?.sets.filter(qualifiesForStrength);
       return sets?.length
         ? [
             {
@@ -910,14 +986,12 @@ export function ProgressView({
     <div className="progress-page">
       <div className="intro-row progress-intro">
         <div>
-          <span className="eyebrow">THE LONG GAME, MADE VISIBLE</span>
           <h1>
             <span className="progress-desktop-title">
-              Your progress<span className="green-dot">.</span>
+              Progress<span className="green-dot">.</span>
             </span>
             <span className="progress-mobile-title">Progress</span>
           </h1>
-          <p>Track the trends. Celebrate the little wins.</p>
         </div>
         <div className="tool-actions">
           <button
@@ -1091,11 +1165,7 @@ export function ProgressView({
             <div className="card-heading">
               <div>
                 <h3>Your personal bests</h3>
-                <p>
-                  Heaviest working set, plus actual sets at 5, 8 and 10 reps. No
-                  estimates; warm-ups, sample and pain-limited sessions
-                  excluded.
-                </p>
+                <p>Recorded working sets · 5, 8 and 10 rep bests.</p>
               </div>
               <Trophy size={20} />
             </div>

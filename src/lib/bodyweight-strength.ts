@@ -4,6 +4,7 @@ import { e1rm, localDate } from "./training";
 import { addDays } from "./planning";
 import { insightHistory } from "./insights";
 import { isTimedHold } from "./exercise-tracking";
+import { qualifiesForStrength } from "./strength-sets";
 
 export type WeighIn = AppState["measurements"][number];
 export type BodyPoint = { date: string; weight: number };
@@ -74,14 +75,7 @@ export function bodyweightStrength(
       )
         continue;
       const estimates = movement.sets
-        .filter(
-          (row) =>
-            row.done &&
-            row.kind !== "warmup" &&
-            row.weight > 0 &&
-            row.reps >= 1 &&
-            row.reps <= 12,
-        )
+        .filter(qualifiesForStrength)
         .map((row) => e1rm(row.weight, row.reps))
         .filter(Number.isFinite);
       if (!estimates.length) continue;

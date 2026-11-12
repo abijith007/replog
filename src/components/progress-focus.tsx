@@ -5,6 +5,7 @@ import type { TrainingPeriod } from "@/lib/training-overview";
 import { trainingFocus } from "@/lib/training-focus";
 import { shortDate } from "@/lib/planning";
 import { localDate } from "@/lib/training";
+import { HelpDetails } from "./ui";
 
 /** The same date range drives findings, activity, bodyweight and muscle charts. */
 export default function ProgressFocus({
@@ -23,6 +24,11 @@ export default function ProgressFocus({
     [state, exercises, period],
   );
   const findings = focus.priorities.slice(0, 3);
+  const evidenceDays = new Set(
+    findings.flatMap((finding) =>
+      finding.evidence.map((workout) => localDate(workout.startedAt)),
+    ),
+  ).size;
   return (
     <section className="card progress-focus" aria-label="Training insights">
       {state.workouts.some(
@@ -32,9 +38,8 @@ export default function ProgressFocus({
           localDate(w.startedAt) <= focus.through,
       ) && (
         <p className="injury-context-hint">
-          Injury / pain was recorded in this period. Lower volume or muscle
-          coverage may reflect that limitation; these findings do not mean you
-          should train through pain.
+          Pain was logged this period. Reduced work may reflect it; don’t train
+          through pain.
         </p>
       )}
       <div className="card-heading">
@@ -74,12 +79,21 @@ export default function ProgressFocus({
             </h3>
             <p>
               {focus.workouts
-                ? `${focus.workouts} completed sessions and ${focus.sets} working sets in this period. Repeat a movement on three comparable training days to reveal rep trends.`
-                : "Complete a workout to get insights from your own training."}
+                ? `${focus.sets} working sets logged. Repeat your usual lifts to reveal trends.`
+                : "Log a workout to begin."}
             </p>
           </article>
         )}
       </div>
+      {evidenceDays > 0 && (
+        <HelpDetails title="About these findings">
+          <p>
+            {focus.workouts} sessions · {focus.trainingDays} training days.
+            Findings cite {evidenceDays} days; open “Why this matters” for each
+            comparison.
+          </p>
+        </HelpDetails>
+      )}
       {focus.wins.length > 0 && (
         <details className="progress-wins">
           <summary>What’s improving · {focus.wins.length}</summary>

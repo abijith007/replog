@@ -21,7 +21,14 @@ import {
   commitCompletedWorkout,
   recoverWorkoutIdentities,
 } from "@/lib/workout-persistence";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { ViewMemoryProvider } from "./view-memory";
 import {
   ArrowRight,
   BarChart3,
@@ -201,8 +208,8 @@ type Popup =
   | { type: "summary"; workout: Workout }
   | null;
 const navigation = [
-  { id: "overview", name: "Overview", icon: Home },
-  { id: "routines", name: "Routines", icon: LayoutGrid },
+  { id: "overview", name: "Home", icon: Home },
+  { id: "routines", name: "Workout", icon: LayoutGrid },
   { id: "exercises", name: "Exercises", icon: Dumbbell },
   { id: "history", name: "History", icon: History },
   { id: "progress", name: "Progress", icon: BarChart3 },
@@ -928,19 +935,41 @@ export default function Forma() {
       opener?.focus({ preventScroll: true });
     };
   }, [menu, isMobile]);
+  const scrollPositions = useRef<Record<string, number>>({});
+  const scrollOwner = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading || !user) return;
+    const bar = document.querySelector<HTMLElement>(".bottom-nav");
+    if (!bar) return;
+    const updateHeight = () =>
+      document.documentElement.style.setProperty(
+        "--bottom-nav-height",
+        `${bar.getBoundingClientRect().height}px`,
+      );
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(bar);
+    updateHeight();
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--bottom-nav-height");
+    };
+  }, [loading, user?.id]);
+  useLayoutEffect(() => {
+    if (scrollOwner.current !== user?.id) {
+      scrollPositions.current = {};
+      scrollOwner.current = user?.id ?? null;
+    }
+    if (!loading && user)
+      window.scrollTo({
+        top: scrollPositions.current[page] ?? 0,
+        behavior: "instant",
+      });
+  }, [page, user?.id, loading]);
   const nav = (id: string, preserveToast = false) => {
-    if (id !== "history") setHistoryCalendar(false);
+    scrollPositions.current[page] = window.scrollY;
     if (!preserveToast) setToast("");
     setPage(id);
     setMenu(false);
-    window.scrollTo({
-      top: 0,
-      behavior:
-        isMobile ||
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
-    });
   };
   const exercises = [...EXERCISES, ...(state?.customExercises ?? [])];
   function start(
@@ -1168,10 +1197,34 @@ export default function Forma() {
   }
   if (loading)
     return (
-      <div className="loading-screen">
-        <Mark />
-        <LoaderCircle className="spin" size={25} />
-        <p>Loading your training space…</p>
+      <div
+        className="app-load-skeleton"
+        role="status"
+        aria-label="Loading your training space"
+        aria-busy="true"
+      >
+        <div className="skeleton-brand">
+          <Mark />
+        </div>
+        <div className="skeleton-page" aria-hidden="true">
+          <div className="skeleton-line skeleton-title" />
+          <div className="skeleton-card skeleton-hero">
+            <i />
+            <i />
+          </div>
+          <div className="skeleton-metrics">
+            {[0, 1, 2].map((key) => (
+              <div className="skeleton-card" key={key}>
+                <i />
+                <i />
+              </div>
+            ))}
+          </div>
+          <div className="skeleton-card skeleton-week">
+            <i />
+            <i />
+          </div>
+        </div>
       </div>
     );
   if (fatal)
@@ -1212,7 +1265,7 @@ export default function Forma() {
         <CloudOff size={14} />
       )}
       {sync === "saved"
-        ? "Synced"
+        ? "Saved"
         : sync === "local"
           ? "Saved on device"
           : sync === "error"
@@ -1221,7 +1274,11 @@ export default function Forma() {
     </button>
   );
   return (
-    <div className={`app-shell page-${page}`}>
+    <ViewMemoryProvider
+      key={user.id}
+      accountId={user.id}
+      className={`app-shell page-${page}${page === "workout" && state.draft ? " workout-focused" : ""}`}
+    >
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -1301,7 +1358,7 @@ export default function Forma() {
             <button
               type="button"
               className="mobile-wordmark"
-              aria-label="RepLog overview"
+              aria-label="RepLog Home"
               onClick={() => nav("overview")}
             >
               <img
@@ -1704,6 +1761,7 @@ export default function Forma() {
             <HistoryView
               pageSize={isMobile ? 5 : 8}
               showCalendar={historyCalendar}
+              onCalendarShown={() => setHistoryCalendar(false)}
               user={user}
               exercises={exercises}
               state={state}
@@ -1723,7 +1781,6 @@ export default function Forma() {
               exercises={exercises}
               nav={nav}
               onDetails={detail}
-              onInsights={() => nav("progress")}
               onMeasurements={() => setPopup({ type: "body-progress" })}
               onSteps={() => setPopup({ type: "steps", view: "trends" })}
               onCalendar={() => {
@@ -2066,7 +2123,6 @@ export default function Forma() {
       {popup?.type === "workout-options" && (
         <Modal
           title="How would you like to log?"
-          subtitle="Choose what works for this workout."
           onClose={() => setPopup(null)}
         >
           <div className="workout-mode-options">
@@ -2090,9 +2146,7 @@ export default function Forma() {
                     ? "Continue workout entry"
                     : "Log completed workout"}
                 </strong>
-                <small>
-                  Enter a date and the sets you did. No running timer.
-                </small>
+                <small>Record a past session.</small>
               </span>
               <ChevronRight size={19} />
             </button>
@@ -2144,7 +2198,7 @@ export default function Forma() {
       {popup?.type === "recently-deleted" && (
         <Modal
           title="Recently deleted workouts"
-          subtitle="Restore any of your 20 most recently deleted workouts. Restoration also updates your calendar, goals and reports."
+          subtitle="Your 20 most recently deleted workouts."
           onClose={() => setPopup(null)}
         >
           <div className="deleted-workouts">
@@ -2578,11 +2632,7 @@ export default function Forma() {
         />
       )}
       {popup?.type === "summary" && (
-        <Modal
-          title="Workout saved"
-          subtitle="Your sets are saved. Find this session in History anytime."
-          onClose={() => setPopup(null)}
-        >
+        <Modal title="Workout saved" onClose={() => setPopup(null)}>
           <div className="finish-illustration">
             <Check size={40} />
           </div>
@@ -2769,7 +2819,7 @@ export default function Forma() {
           </div>
         </Modal>
       )}
-    </div>
+    </ViewMemoryProvider>
   );
 }
 function PasswordDialog({

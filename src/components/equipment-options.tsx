@@ -11,10 +11,7 @@ export default function EquipmentOptions({
   return (
     <fieldset className="equipment-options">
       <legend>Equipment at my gym</legend>
-      <p>
-        Suggestions and substitutions use these choices. Existing exercises stay
-        in your workout.
-      </p>
+      <p>Used for exercise suggestions.</p>
       <div>
         {equipmentTypes.map((type) => (
           <label key={type}>

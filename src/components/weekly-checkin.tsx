@@ -16,10 +16,12 @@ export default function WeeklyCheckin({
   state,
   exercises,
   onInsights,
+  initiallyExpanded = false,
 }: {
   state: AppState;
   exercises: Exercise[];
   onInsights: () => void;
+  initiallyExpanded?: boolean;
 }) {
   const [offset, setOffset] = useState(0);
   const review = weeklyCheckin(state, exercises, offset);
@@ -39,7 +41,10 @@ export default function WeeklyCheckin({
       ? "More data needed to compare"
       : `${value > 0 ? "+" : value < 0 ? "−" : ""}${format(Math.abs(value))} vs previous`;
   return (
-    <details className="card weekly-checkin">
+    <details
+      className="card weekly-checkin"
+      open={initiallyExpanded || undefined}
+    >
       <summary>
         <span>
           <strong>Weekly check-in</strong>

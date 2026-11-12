@@ -1,6 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { useId, useState } from "react";
 import type { Exercise, Workout, WeightUnit } from "@/lib/model";
 import {
   muscleExerciseLogs,
@@ -8,6 +7,7 @@ import {
 } from "@/lib/training-overview";
 import MuscleFigure, { type Muscle } from "./muscle-figure";
 import MuscleLogDetails from "./muscle-log-details";
+import ChartSelection, { focusChartControl } from "./chart-selection";
 
 export default function MuscleBalance({
   muscles,
@@ -24,14 +24,6 @@ export default function MuscleBalance({
 }) {
   const [selected, setSelected] = useState<Muscle | "">("");
   const id = useId().replaceAll(":", "");
-  const details = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (selected && matchMedia("(max-width:760px)").matches)
-      details.current?.scrollIntoView({
-        block: "nearest",
-        behavior: "instant",
-      });
-  }, [selected]);
   const maximum = Math.max(
     1,
     ...muscles.flatMap((m) => [m.current, m.previous]),
@@ -79,7 +71,9 @@ export default function MuscleBalance({
             viewBox="0 0 420 380"
             role="group"
             aria-label="Working sets by muscle"
+            tabIndex={-1}
             onClick={(event) => {
+              focusChartControl(event.currentTarget);
               const matrix = event.currentTarget.getScreenCTM();
               if (!matrix || !muscles.length) return;
               const p = new DOMPoint(
@@ -147,6 +141,7 @@ export default function MuscleBalance({
                   aria-pressed={selected === m.muscle}
                   onClick={(event) => {
                     event.stopPropagation();
+                    focusChartControl(event.currentTarget);
                     setSelected(m.muscle);
                   }}
                   onKeyDown={(event) => {
@@ -203,37 +198,28 @@ export default function MuscleBalance({
           </div>
         </section>
       </div>
-      <div className="linked-muscle-selection" ref={details}>
-        <div className="muscle-log-selection-heading">
-          <p className="muscle-map-readout" role="status">
-            {chosen ? (
-              <>
-                <strong>{chosen.muscle}</strong> · {chosen.current} working sets
-                · {chosen.previous} previous
-              </>
-            ) : (
-              "Tap the chart or a muscle to see your exercises and sets."
-            )}
+      {chosen ? (
+        <ChartSelection
+          className="linked-muscle-selection"
+          title={`${chosen.muscle} · ${chosen.current} working sets`}
+          onClose={() => setSelected("")}
+          closeLabel="Clear muscle selection"
+        >
+          <p className="muscle-map-readout">
+            {chosen.previous} sets in the previous period
           </p>
-          {chosen && (
-            <button
-              className="icon-btn"
-              aria-label="Clear muscle selection"
-              onClick={() => setSelected("")}
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-        {chosen && (
           <MuscleLogDetails
             key={`${chosen.muscle}-${period}`}
             entries={muscleExerciseLogs(history, exercises, chosen.muscle)}
             muscle={chosen.muscle}
             unit={unit}
           />
-        )}
-      </div>
+        </ChartSelection>
+      ) : (
+        <p className="muscle-map-readout">
+          Tap the chart or a muscle to see your exercises and sets.
+        </p>
+      )}
     </div>
   );
 }

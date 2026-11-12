@@ -4,18 +4,14 @@ import {
   BarChart3,
   CalendarDays,
   Footprints,
-  History,
   Pencil,
   Ruler,
-  Settings,
   Trophy,
 } from "lucide-react";
 import type { AppState, Exercise, Workout } from "@/lib/model";
-import type { TrainingPeriod } from "@/lib/training-overview";
 import { profileSummary } from "@/lib/training-overview";
 import type { User } from "./auth-screen";
 import Avatar from "./avatar";
-import TrainingAnalytics from "./training-analytics";
 import WorkoutFeedCard from "./workout-feed-card";
 
 export default function ProfileView({
@@ -24,7 +20,6 @@ export default function ProfileView({
   exercises,
   nav,
   onDetails,
-  onInsights,
   onMeasurements,
   onSteps,
   onCalendar,
@@ -34,7 +29,6 @@ export default function ProfileView({
   exercises: Exercise[];
   nav: (page: string) => void;
   onDetails: (w: Workout) => void;
-  onInsights: (period?: TrainingPeriod) => void;
   onMeasurements: () => void;
   onSteps: () => void;
   onCalendar: () => void;
@@ -44,13 +38,6 @@ export default function ProfileView({
     <div className="profile-page">
       <div className="profile-page-heading">
         <h1>Profile</h1>
-        <button
-          className="icon-btn"
-          onClick={() => nav("settings")}
-          aria-label="Profile settings"
-        >
-          <Settings size={21} />
-        </button>
       </div>
       <section className="profile-identity" aria-label="Your profile">
         <button
@@ -100,22 +87,14 @@ export default function ProfileView({
         </div>
       </div>
       <div className="profile-shortcuts" aria-label="Profile shortcuts">
-        <button className="profile-nav-shortcut" onClick={() => nav("history")}>
-          <History size={19} />
-          <span>History</span>
-          <ArrowRight size={15} />
-        </button>
-        <button
-          className="profile-nav-shortcut"
-          onClick={() => nav("progress")}
-        >
+        <button onClick={() => nav("progress")}>
           <BarChart3 size={19} />
-          <span>Statistics & goals</span>
+          <span>Progress & goals</span>
           <ArrowRight size={15} />
         </button>
         <button onClick={onMeasurements}>
           <Ruler size={19} />
-          <span>Measurements</span>
+          <span>Measurements & photos</span>
           <ArrowRight size={15} />
         </button>
         <button onClick={onCalendar}>
@@ -128,17 +107,7 @@ export default function ProfileView({
           <span>Steps & trends</span>
           <ArrowRight size={15} />
         </button>
-        <button onClick={() => onInsights()}>
-          <Trophy size={19} />
-          <span>Training focus</span>
-          <ArrowRight size={15} />
-        </button>
       </div>
-      <TrainingAnalytics
-        state={state}
-        exercises={exercises}
-        onInsights={onInsights}
-      />
       <section className="profile-workouts" aria-label="Your recent workouts">
         <div className="profile-section-title">
           <h2>Recent workouts</h2>
@@ -149,7 +118,7 @@ export default function ProfileView({
         </div>
         {summary.history.length ? (
           <div className="profile-workout-list">
-            {summary.history.slice(0, 3).map((w) => (
+            {summary.history.slice(0, 2).map((w) => (
               <WorkoutFeedCard
                 key={w.id}
                 workout={w}
@@ -162,8 +131,8 @@ export default function ProfileView({
         ) : (
           <div className="profile-empty">
             <DumbbellIcon />
-            <h3>Your first session starts the story</h3>
-            <p>Completed workouts, records, and activity will appear here.</p>
+            <h3>No workouts yet</h3>
+            <p>Log your first workout.</p>
             <button className="btn primary" onClick={() => nav("routines")}>
               Go to Workout
               <ArrowRight size={15} />

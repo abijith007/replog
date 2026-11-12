@@ -1,0 +1,325 @@
+/* One control scale across screens. Phone field text stays at Safari's no-zoom size. */
+:root {
+  --density-field-height: max(40px, calc(1.5rem + 14px));
+  --density-action-height: max(36px, calc(1.25rem + 14px));
+  --density-field-font: 0.875rem;
+  --density-action-font: 0.75rem;
+}
+/* These shared sizing properties deliberately supersede older component scales. */
+:is(.app-shell, .auth-form) .btn {
+  min-height: var(--density-action-height) !important;
+  height: auto;
+  padding: 7px 11px !important;
+  font-size: var(--density-action-font) !important;
+  line-height: 1.35;
+  gap: 6px;
+  border-radius: 9px;
+}
+.app-shell .icon-btn {
+  min-width: var(--density-action-height);
+  min-height: var(--density-action-height);
+  width: var(--density-action-height);
+  height: var(--density-action-height);
+  padding: 8px;
+}
+.app-shell .text-btn {
+  min-height: var(--density-action-height);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+:is(.app-shell, .auth-form) .btn > svg,
+.app-shell .icon-btn > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+:is(.main-content, .modal, .auth-form)
+  :is(input, select):not([type="checkbox"]):not([type="radio"]):not(
+    [type="range"]
+  ):not([type="color"]):not([type="file"]):not([type="hidden"]):not(
+    .workout-title
+  ) {
+  height: var(--density-field-height);
+  min-height: var(--density-field-height);
+  padding-block: 7px;
+  font-size: var(--density-field-font);
+  line-height: 1.4;
+}
+:is(.main-content, .modal, .auth-form) textarea {
+  min-height: max(64px, calc(3rem + 16px));
+  padding: 8px 10px;
+  font-size: var(--density-field-font);
+  line-height: 1.5;
+}
+.app-shell :is(.form-grid, .settings-grid, .modal-body) label {
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.main-content .intro-row h1 {
+  font-size: 1.625rem;
+}
+.main-content .intro-row p {
+  font-size: 0.8125rem;
+  margin-top: 5px;
+}
+.main-content .intro-row {
+  margin-bottom: 14px;
+}
+.main-content
+  .card:not(.workout-exercise):not(.routine-card):not(.library-exercise):not(
+    .hero
+  ) {
+  padding: 16px;
+}
+.main-content .card h2 {
+  font-size: 1.125rem;
+}
+.main-content .card h3 {
+  font-size: 0.9375rem;
+}
+.modal .modal-head {
+  padding: 16px 18px;
+  gap: 10px;
+}
+.modal .modal-head h2 {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+.modal .modal-head p {
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.modal .modal-body {
+  padding: 16px 18px;
+}
+.modal .modal-footer {
+  padding: 10px 18px;
+}
+.modal .modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.modal .modal-actions .btn {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+}
+.app-shell .search-input {
+  min-height: var(--density-field-height);
+  padding-inline: 10px;
+  gap: 8px;
+}
+.app-shell .search-input input {
+  padding-block: 6px;
+}
+.app-shell .search-input > svg {
+  width: 17px;
+  height: 17px;
+}
+.app-shell .routine-card .routine-content {
+  padding: 14px;
+  gap: 6px 10px;
+}
+.app-shell .routine-card h3 {
+  font-size: 1rem;
+}
+.app-shell .routine-card .routine-lineup-preview {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.app-shell .library-exercise {
+  min-height: 76px;
+  padding: 12px;
+  gap: 12px;
+}
+.app-shell .library-exercise h3 {
+  font-size: 0.875rem;
+}
+.app-shell .library-art {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+}
+.app-shell .picker-item {
+  min-height: 56px;
+  padding: 8px 10px;
+}
+.app-shell .picker-item h4 {
+  font-size: 0.875rem;
+}
+.app-shell .workout-exercise-head {
+  padding: 12px 14px;
+}
+.app-shell .exercise-accordion-toggle {
+  font-size: 1rem;
+}
+.app-shell .workout-exercise-head h3 {
+  font-size: 1rem;
+}
+.app-shell .workout-summary strong {
+  font-size: 1.25rem;
+}
+.app-shell .body-strength-stats strong {
+  font-size: 1.25rem;
+}
+.app-shell .insight-activity-snapshot dd {
+  font-size: 1.25rem;
+}
+.app-shell .profile-stats strong {
+  font-size: 1.375rem;
+}
+.app-shell .profile-name h2 {
+  font-size: 1.125rem;
+}
+.app-shell .profile-shortcuts button {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 0.75rem;
+}
+.auth-form h2 {
+  font-size: 1.5rem;
+}
+.auth-form form label {
+  margin-bottom: 14px;
+  font-size: 0.75rem;
+}
+.auth-form > p {
+  margin-bottom: 18px;
+}
+/* Date controls use a transparent native input over a formatted visible value. */
+.app-shell :is(.steps-date-control, .bodyweight-date) {
+  height: var(--density-field-height);
+  min-height: var(--density-field-height);
+}
+.app-shell :is(.steps-date-control, .bodyweight-date) > input[type="date"] {
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+}
+.app-shell .workout-number > select {
+  padding-block: 0;
+}
+.app-shell .workout-page .set-row {
+  grid-template-rows: var(--density-field-height);
+}
+.app-shell
+  .workout-page
+  .set-row
+  :is(
+    .set-type-select,
+    .workout-number,
+    .workout-number > select,
+    .workout-number > input
+  ) {
+  height: var(--density-field-height);
+  min-height: var(--density-field-height);
+  max-height: none;
+}
+.app-shell .workout-unit-control > select {
+  height: var(--density-field-height);
+  padding-block: 6px;
+}
+.app-shell .steps-entry-row .steps-save-button {
+  height: var(--density-field-height);
+}
+.app-shell .home-dashboard .intro-row {
+  margin-bottom: 0;
+}
+.app-shell .home-dashboard .session-card .btn {
+  width: auto;
+}
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+  :root {
+    --density-field-height: max(44px, calc(1.5rem + 14px));
+    --density-action-height: max(44px, calc(1.25rem + 14px));
+    --density-field-font: max(16px, 1rem);
+    --density-action-font: 0.75rem;
+  }
+  html
+    :is(.main-content, .modal, .auth-form)
+    :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not(
+      [type="range"]
+    ):not([type="color"]):not([type="file"]) {
+    font-size: var(--density-field-font) !important;
+  }
+  .main-content .intro-row h1 {
+    font-size: 1.5rem;
+  }
+  .main-content
+    .card:not(.workout-exercise):not(.routine-card):not(.library-exercise):not(
+      .hero
+    ) {
+    padding: 14px;
+  }
+  .main-content .card h2 {
+    font-size: 1rem;
+  }
+  .main-content .card h3 {
+    font-size: 0.9375rem;
+  }
+  .modal .modal-head {
+    padding: 12px 14px;
+  }
+  .modal .modal-body {
+    padding: 14px;
+  }
+  .modal .modal-head h2 {
+    font-size: 1.0625rem;
+  }
+  .modal .modal-footer {
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+  }
+  .modal .modal-body:last-child {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .modal .modal-actions {
+    gap: 6px;
+  }
+  .modal .modal-actions .btn {
+    padding-inline: 10px !important;
+  }
+  .app-shell .routine-editor-modal .routine-edit-item[data-expanded="false"] {
+    padding-block: 6px;
+  }
+  .app-shell .routine-editor-modal .routine-edit-title strong {
+    font-size: 0.8125rem;
+  }
+  .app-shell .home-dashboard .intro-row h1 {
+    font-size: 1.5rem;
+  }
+  .app-shell .home-dashboard .session-card h2 {
+    font-size: 1.125rem;
+  }
+  .app-shell .home-dashboard .session-card .btn {
+    font-size: 0.75rem !important;
+  }
+  .app-shell .home-dashboard .home-metric > strong {
+    font-size: 1.1875rem;
+  }
+  .app-shell .home-dashboard .home-panel {
+    padding: 12px;
+  }
+  .app-shell .bottom-nav {
+    min-height: calc(60px + env(safe-area-inset-bottom));
+  }
+  .app-shell .bottom-nav > button {
+    min-height: 52px;
+  }
+  .app-shell .topbar .mobile-wordmark {
+    font-size: 20px;
+  }
+  .app-shell .topbar .icon-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .app-shell .topbar .avatar {
+    width: 30px;
+    height: 30px;
+  }
+}

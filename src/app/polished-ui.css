@@ -1,0 +1,602 @@
+/* Shared density and interaction rules for the five main tabs. */
+:root {
+  --ui-radius: 16px;
+  --ui-gap: 16px;
+  --ui-control-height: 44px;
+}
+.card {
+  border-radius: var(--ui-radius);
+}
+.main-content
+  .card:not(.workout-exercise):not(.routine-card):not(.library-exercise):not(
+    .hero
+  ) {
+  padding: 20px;
+}
+.card :is(h2, h3) {
+  line-height: 1.3;
+}
+.card h2 {
+  font-size: 20px;
+}
+.card h3 {
+  font-size: 16px;
+}
+.btn {
+  min-height: var(--ui-control-height);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 14px;
+  gap: 8px;
+}
+.icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+}
+.text-btn {
+  min-height: 44px;
+}
+.btn > svg,
+.text-btn > svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.home-focus-card {
+  width: 100%;
+  display: flex;
+  text-align: left;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--green);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.home-focus-card > span {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.home-focus-card small {
+  color: var(--accent-ink, var(--green));
+  font-size: 11px;
+}
+.home-focus-card strong {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.home-focus-card span > span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.home-focus-card > svg {
+  flex-shrink: 0;
+}
+.dashboard-top {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.home-layout-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.home-layout-heading .text-btn {
+  font-size: 12px;
+}
+.home-section-list {
+  display: grid;
+  gap: 16px;
+}
+.home-section-list > div {
+  min-width: 0;
+}
+.home-section-list > div > :is(.card, .overview-summary) {
+  margin: 0;
+  width: 100%;
+}
+.home-section-collapsed {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+.home-layout-editor {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+.home-layout-editor p {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+.home-layout-editor > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.home-layout-editor label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  font-size: 13px;
+}
+.home-layout-editor input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+.home-section-list .home-weekly-goal {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+}
+.home-weekly-goal .card-heading {
+  margin: 0;
+}
+.home-weekly-goal .soft-icon,
+.home-weekly-goal .text-btn,
+.home-weekly-goal .weekly-goal-caption {
+  display: none;
+}
+.home-weekly-goal .weekly-goal-visual {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  margin: 0;
+}
+.home-weekly-goal .goal-ring {
+  width: 72px;
+  height: 72px;
+}
+.home-weekly-goal .goal-ring strong {
+  font-size: 23px;
+  white-space: nowrap;
+}
+.home-weekly-goal .goal-ring strong span {
+  font-size: 12px;
+}
+.home-weekly-goal p {
+  position: static;
+  transform: none;
+  text-align: left;
+  max-width: none;
+  grid-column: 1;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.chart-selection-panel {
+  border: 1px solid var(--line);
+  background: var(--theme-soft, #f6f5f3);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.chart-selection-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.5;
+}
+.chart-selection-heading .icon-btn {
+  flex-shrink: 0;
+  background: transparent;
+  border: 0;
+}
+.chart-selection-panel p {
+  margin: 6px 0;
+  line-height: 1.6;
+}
+.chart-selection-panel dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 8px 0 0;
+}
+.chart-selection-panel :is(dt, small) {
+  color: var(--muted);
+}
+.chart-selection-panel dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+.chart-selection-panel .step-day-selector {
+  margin: 0;
+  border: 0;
+  padding: 4px 0;
+}
+.interactive-chart-plot {
+  position: relative;
+}
+.interactive-chart-plot > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.chart-point-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.chart-point-target {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  pointer-events: auto;
+  border-radius: 8px;
+}
+.chart-point-target:focus-visible {
+  outline: 2px solid var(--green);
+}
+.progress-evidence {
+  margin: 8px 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.modal-head {
+  flex-shrink: 0;
+}
+.modal-body {
+  min-height: 0;
+}
+@media (max-width: 640px) {
+  .main-content
+    .card:not(.workout-exercise):not(.routine-card):not(.library-exercise):not(
+      .hero
+    ) {
+    padding: 16px;
+  }
+  .card h2 {
+    font-size: 18px;
+  }
+  .card h3 {
+    font-size: 15px;
+  }
+  .main-content .intro-row h1 {
+    font-size: 27px;
+  }
+  .main-content .intro-row {
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .main-content .intro-row > div > .eyebrow {
+    display: none;
+  }
+  .modal[open] {
+    position: fixed;
+    inset: auto 0 var(--keyboard-inset, 0px);
+    margin: 0 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    max-height: calc(var(--visual-height, 100dvh) - 8px);
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border-radius: 18px 18px 0 0;
+    overflow: hidden;
+  }
+  .modal > .modal-head {
+    padding: 14px 16px;
+    gap: 12px;
+  }
+  .modal > .modal-head h2 {
+    font-size: 18px;
+    line-height: 1.35;
+  }
+  .modal > .modal-head p {
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 4px 0 0;
+  }
+  .modal > .modal-head .icon-btn {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+  .modal > .modal-body {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 16px;
+    scroll-padding-block: 16px 76px;
+  }
+  .modal > .modal-body:last-child {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .modal > .modal-footer {
+    position: sticky;
+    bottom: 0;
+    flex-shrink: 0;
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .modal .modal-actions,
+  .modal .bodyweight-save {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--surface);
+  }
+  .modal .bodyweight-save {
+    background: var(--lime);
+  }
+  .modal .modal-actions {
+    margin-bottom: 0;
+    padding-block: 12px;
+  }
+  .modal
+    :is(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    scroll-margin-block: 24px;
+  }
+  .modal .btn {
+    min-height: 44px;
+    font-size: 14px;
+    padding: 10px 12px;
+  }
+  .modal .steps-entry-row {
+    position: sticky;
+    top: -16px;
+    z-index: 2;
+    padding-block: 12px;
+    background: var(--surface);
+  }
+  .chart-selection-heading {
+    font-size: 12px;
+  }
+  .progress-range {
+    margin-block: 0 16px;
+  }
+}
+.routine-editor-modal .routine-edit-item [hidden] {
+  display: none !important;
+}
+.routine-editor-modal .routine-edit-item[data-expanded="false"] {
+  padding-block: 8px;
+}
+.routine-editor-modal .routine-edit-title {
+  min-width: 0;
+}
+.routine-target-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  gap: 12px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  font: inherit;
+}
+.routine-target-toggle > span {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.routine-target-toggle strong {
+  overflow-wrap: anywhere;
+}
+.routine-target-toggle strong > span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  margin-inline-end: 8px;
+}
+.routine-target-toggle small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.routine-target-toggle > svg {
+  flex-shrink: 0;
+}
+.routine-target-toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.routine-editor-modal .routine-target-fields {
+  grid-column: 2;
+  min-width: 0;
+  padding-top: 12px;
+}
+.routine-target-fields .exercise-config {
+  width: 100%;
+}
+.routine-target-fields .routine-exercise-notes {
+  margin-top: 8px;
+}
+.profile-shortcuts button {
+  min-height: 52px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: left;
+}
+.profile-shortcuts button > span {
+  overflow-wrap: anywhere;
+}
+.profile-name h2 {
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+.profile-name p,
+.profile-stats span {
+  font-size: 0.75rem;
+}
+.profile-stats strong {
+  font-size: 1.5rem;
+}
+.btn {
+  font-size: 0.875rem;
+  white-space: normal;
+  line-height: 1.4;
+}
+.card h2 {
+  font-size: 1.25rem;
+}
+.card h3 {
+  font-size: 1rem;
+}
+.modal .modal-head h2 {
+  font-size: 1.25rem;
+}
+.modal .modal-head p {
+  font-size: 0.75rem;
+}
+.modal label {
+  font-size: 0.8125rem;
+}
+.routine-editor-modal .routine-edit-title strong {
+  font-size: 0.875rem;
+}
+.routine-target-fields .exercise-config label {
+  font-size: 0.75rem;
+}
+@media (max-width: 760px) {
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: auto;
+    min-height: calc(64px + env(safe-area-inset-bottom));
+  }
+  .bottom-nav > button {
+    min-width: 0;
+    width: 100%;
+    flex: 1 1 0;
+    height: auto;
+    min-height: 56px;
+    padding-inline: 2px;
+  }
+  .bottom-nav > button small {
+    font-size: 0.6875rem;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .main-content {
+    padding-bottom: calc(var(--bottom-nav-height, 70px) + 28px);
+  }
+  .workout-finish-banner {
+    bottom: calc(var(--bottom-nav-height, 70px) + 8px);
+  }
+  .main-content .intro-row {
+    flex-wrap: wrap;
+  }
+  html .page-overview .overview-log-actions {
+    flex-wrap: wrap;
+  }
+  .main-content .intro-row h1 {
+    font-size: 1.6875rem;
+  }
+  .card h2 {
+    font-size: 1.125rem;
+  }
+  .card h3 {
+    font-size: 0.9375rem;
+  }
+  .session-card h2 {
+    font-size: 1.25rem;
+  }
+  .session-card-copy p {
+    font-size: 0.8125rem;
+  }
+  .session-card-label {
+    font-size: 0.75rem;
+  }
+  .today-quick-actions > button {
+    height: auto;
+    min-height: 44px;
+    white-space: normal;
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+  .modal .modal-head h2 {
+    font-size: 1.125rem;
+  }
+  .modal .btn {
+    font-size: 0.875rem;
+  }
+  html
+    .modal
+    :is(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+      select,
+      textarea
+    ) {
+    font-size: max(16px, 1rem) !important;
+  }
+  .profile-shortcuts {
+    grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  }
+  .routine-editor-modal .routine-target-fields {
+    grid-column: 1 / -1;
+  }
+  .bodyweight-manager .modal-body {
+    container-type: inline-size;
+  }
+  .bodyweight-value-control > select {
+    flex-basis: max(62px, calc(2.75rem + 10px));
+    width: max(62px, calc(2.75rem + 10px));
+    min-width: max(62px, calc(2.75rem + 10px));
+  }
+  .bodyweight-value-control > :is(input, select),
+  .bodyweight-date {
+    height: max(44px, calc(1.5rem + 16px));
+    min-height: max(44px, calc(1.5rem + 16px));
+  }
+  .bodyweight-date > span {
+    font-size: 0.875rem;
+  }
+}
+@container (max-width: 14rem) {
+  .bodyweight-entry-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

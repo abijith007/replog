@@ -1,0 +1,895 @@
+/* Shared surface, hierarchy and feedback roles. Control sizing lives in density.css. */
+:root {
+  --muted: #625b6a;
+  --theme-muted: #625b6a;
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 24px;
+  --ui-radius: 14px;
+  --ui-border-subtle: color-mix(in srgb, var(--line) 72%, transparent);
+  --ui-surface-inset: var(--theme-soft, #f7f7f8);
+}
+:root[data-theme="dark"] {
+  --muted: #c9c3cf;
+  --theme-muted: #c9c3cf;
+}
+/* One upcoming-session surface; its guidance remains a separate, quieter action. */
+.home-dashboard .hero.session-card {
+  --muted: #d3cbdc;
+  --theme-muted: #d3cbdc;
+}
+.app-shell .home-dashboard .home-session-focus {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid #ffffff24;
+  border-radius: 0;
+  background: transparent;
+  color: #f3eff5;
+  min-height: 44px;
+}
+.home-session-focus > span {
+  flex: 1;
+  min-width: 0;
+}
+.app-shell .home-session-focus .home-focus-detail {
+  display: block;
+  color: #d3cbdc;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  margin-top: 3px;
+}
+.home-session-focus > svg {
+  color: #d3cbdc;
+}
+.home-session-focus[data-kind="review"] strong {
+  color: #ffad82;
+}
+.launcher-label-short {
+  display: none;
+}
+.app-shell .routine-card .routine-start {
+  color: var(--ink);
+}
+.app-shell .profile-shortcuts > button > svg:first-child {
+  color: var(--muted);
+}
+.app-shell
+  :is(.feed-date, .routine-days, .home-metric-note, .body-chart-reference) {
+  color: var(--muted);
+  opacity: 1;
+}
+@media (max-width: 760px) {
+  .app-shell .workout-hub-start {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .app-shell .workout-hub-start > .btn {
+    min-width: 0;
+    width: auto;
+  }
+  .workout-hub-start .launcher-label-full,
+  .workout-launch-primary > svg:last-child {
+    display: none;
+  }
+  .workout-hub-start .launcher-label-short {
+    display: inline;
+  }
+}
+.app-shell
+  :is(
+    .card:not(.hero):not(.workout-exercise),
+    .home-panel,
+    .history-day-group
+  ) {
+  border-color: var(--ui-border-subtle);
+  box-shadow: none;
+}
+.app-shell .settings-section-body > .card {
+  border: 0;
+  border-bottom: 1px solid var(--ui-border-subtle);
+  border-radius: 0;
+  background: transparent;
+}
+.app-shell .training-goal-card:not(.achieved) {
+  border: 0;
+  border-top: 1px solid var(--ui-border-subtle);
+  border-radius: 0;
+  background: transparent;
+  padding: 12px 0;
+}
+.app-shell
+  :is(.unit-preference-preview, .body-strength-observation, .weekly-work-win) {
+  border: 0;
+  background: var(--ui-surface-inset);
+  border-radius: 10px;
+}
+.app-shell
+  .home-insight-line:not([data-kind="review"]):not(.home-session-focus) {
+  border-color: var(--ui-border-subtle);
+  background: var(--surface);
+}
+.app-shell .btn.secondary {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.app-shell .text-btn:not(.danger-text) {
+  color: var(--muted);
+}
+.app-shell .text-btn:not(.danger-text):hover {
+  color: var(--ink);
+}
+.app-shell :is(.btn, .icon-btn, .text-btn) {
+  font-weight: 600;
+}
+.app-shell :is(.btn, .icon-btn, .text-btn) > svg {
+  flex-shrink: 0;
+}
+.app-shell :is(.btn, .icon-btn, .text-btn):disabled {
+  cursor: default;
+}
+.app-shell details > summary {
+  cursor: pointer;
+}
+.app-shell .card :is(h2, h3),
+.home-panel-heading h3 {
+  letter-spacing: -0.02em;
+}
+.app-shell
+  :is(
+    .body-strength-stats,
+    .weekly-work-comparison,
+    .profile-stats,
+    .home-metric
+  )
+  strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+.app-shell .workout-save-status {
+  min-width: 74px;
+  justify-content: center;
+  white-space: nowrap;
+}
+.app-shell .workout-save-status.saved {
+  color: var(--theme-success, #39714f);
+}
+.app-shell .sync-status {
+  min-width: 96px;
+}
+.app-shell .toast {
+  position: fixed;
+  inset: auto 18px 18px auto;
+  z-index: 65;
+  margin: 0;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 24px));
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 5px 24px #0002;
+  border-radius: 12px;
+}
+/* Loading shows layout only; it never presents placeholder values as real logs. */
+.app-load-skeleton {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+}
+.skeleton-brand {
+  height: 62px;
+  display: flex;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.skeleton-brand .brand {
+  font-size: 23px;
+  color: var(--ink);
+}
+.skeleton-brand .brand-symbol {
+  width: 28px;
+  height: 28px;
+}
+.skeleton-page {
+  max-width: 1000px;
+  padding: 24px 20px;
+  margin: auto;
+  display: grid;
+  gap: 16px;
+}
+.skeleton-line,
+.skeleton-card i {
+  display: block;
+  height: 12px;
+  width: 65%;
+  border-radius: 5px;
+  background: var(--line);
+}
+.skeleton-title {
+  width: 140px;
+  height: 24px;
+  margin-bottom: 2px;
+}
+.skeleton-card {
+  min-width: 0;
+  border-radius: 14px;
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--surface);
+  padding: 18px;
+  display: grid;
+  gap: 16px;
+  align-content: center;
+}
+.skeleton-card i:last-child {
+  width: 42%;
+}
+.skeleton-hero {
+  height: 130px;
+}
+.skeleton-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.skeleton-metrics > div {
+  height: 114px;
+  padding: 12px;
+}
+.skeleton-week {
+  height: 230px;
+}
+/* The phone sheet is in the native top layer, with focus/scroll managed by ModalSurface. */
+.modal.chart-inspector {
+  background: var(--surface);
+}
+.modal.chart-inspector .modal-head h2 {
+  font-size: 15px;
+}
+.modal.chart-inspector .modal-body {
+  padding: 12px 16px;
+}
+.step-detail-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  width: 100%;
+  padding: 10px 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ui-border-subtle);
+  color: var(--muted);
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+}
+.step-detail-trigger > span {
+  display: grid;
+  gap: 4px;
+}
+.step-detail-trigger strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+.live-workout-exit,
+.live-add-exercise,
+.banner-progress-short {
+  display: none;
+}
+.live-workout-save {
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .app-shell .sync-status {
+    min-width: 36px;
+  }
+  .app-shell .toast {
+    right: 12px;
+    bottom: calc(var(--bottom-nav-height, 64px) + 12px);
+  }
+  .app-shell.workout-focused .toast {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+  .modal.chart-inspector[open] {
+    position: fixed;
+    inset: auto 0 var(--keyboard-inset, 0px);
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    max-height: min(66dvh, 560px);
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    overflow: hidden;
+  }
+  .modal.chart-inspector .modal-head {
+    padding: 12px 16px;
+    gap: 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--ui-border-subtle);
+  }
+  .modal.chart-inspector .modal-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .chart-inspector::backdrop {
+    background: #0005;
+    backdrop-filter: blur(2px);
+  }
+  .app-shell.workout-focused {
+    --bottom-nav-height: 0px;
+  }
+  .app-shell.workout-focused :is(.topbar, .bottom-nav, .sidebar) {
+    display: none;
+  }
+  .app-shell.workout-focused .main-content {
+    padding: max(8px, env(safe-area-inset-top)) 12px
+      calc(78px + env(safe-area-inset-bottom));
+  }
+  .app-shell.workout-focused .workout-page {
+    padding-bottom: 8px;
+  }
+  .app-shell.workout-focused .workout-sticky-controls {
+    top: 0;
+    padding-top: 0;
+  }
+  .app-shell.workout-focused .live-workout-header {
+    position: static;
+    top: auto;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+  }
+  .app-shell.workout-focused .live-workout-label {
+    font-size: 10px;
+    line-height: 1.4;
+    letter-spacing: 0.3px;
+  }
+  .app-shell.workout-focused .live-workout-exit {
+    display: inline-flex;
+    width: 36px;
+    min-width: 36px;
+    min-height: 44px;
+    background: transparent;
+    border: 0;
+    color: var(--ink);
+    padding: 7px;
+  }
+  .app-shell.workout-focused .live-workout-save {
+    margin: 0;
+  }
+  .app-shell.workout-focused .workout-save-status {
+    min-width: 64px;
+    font-size: 10px;
+    padding: 4px;
+  }
+  .app-shell.workout-focused .add-exercise-top {
+    display: none;
+  }
+  .app-shell.workout-focused .workout-toolbar {
+    min-height: 42px;
+    margin-block: 0;
+    padding-block: 2px;
+  }
+  .app-shell.workout-focused .workout-finish-banner {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: none;
+    margin: 0;
+    min-height: 58px;
+    padding: 7px 12px max(7px, env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: 0 -3px 14px #0001;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .app-shell.workout-focused .live-add-exercise {
+    display: inline-flex;
+    width: auto;
+  }
+  .app-shell.workout-focused .workout-finish-copy {
+    min-width: 0;
+    text-align: center;
+  }
+  .app-shell.workout-focused .banner-progress-full {
+    display: none;
+  }
+  .app-shell.workout-focused .banner-progress-short {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .app-shell.workout-focused .workout-finish-banner > .btn {
+    width: auto;
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell
+    :is(.btn, .icon-btn, .text-btn, .home-metric, .history-session-open) {
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+  .app-shell .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .modal[open] {
+    animation: surface-enter 150ms ease-out;
+  }
+  .modal::backdrop {
+    animation: surface-fade 150ms ease-out;
+  }
+  .app-shell .toast {
+    animation: surface-enter 160ms ease-out;
+  }
+  .workout-save-status.saved > svg {
+    animation: surface-fade 180ms ease-out;
+  }
+  .app-load-skeleton .skeleton-card i,
+  .app-load-skeleton .skeleton-line {
+    animation: skeleton-breathe 1400ms ease-in-out infinite alternate;
+  }
+}
+@keyframes surface-enter {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes surface-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes skeleton-breathe {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+/* Live logging: the exercise and its next set own the screen. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.app-shell .workout-page .live-workout-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+}
+.app-shell .live-workout-header .live-workout-label {
+  flex: 1;
+  min-width: 0;
+}
+.app-shell .live-workout-header .logger-controls-more {
+  display: inline-flex;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.app-shell .live-workout-header .workout-unit-control {
+  margin: 0;
+}
+.app-shell .workout-page:not(.manual-entry-mode) .workout-exercise {
+  border-color: var(--ui-border-subtle);
+  box-shadow: none;
+}
+.app-shell .workout-page .exercise-position {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  line-height: 1.5;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.app-shell .focus-mode .workout-exercise-head {
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  padding: 12px 12px 6px;
+  gap: 8px;
+}
+.app-shell .focus-mode .workout-exercise-head > .exercise-icon {
+  display: none;
+}
+.app-shell .focus-mode .workout-exercise-head > .exercise-title {
+  grid-column: 2;
+  grid-row: 1;
+}
+.focus-step-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  grid-row: 1;
+  align-self: start;
+  margin-top: 18px;
+  width: 48px;
+  min-height: 48px;
+  padding: 5px 0;
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 9px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.focus-step-button.previous-step {
+  grid-column: 1;
+}
+.focus-step-button.next-step {
+  grid-column: 3;
+}
+.focus-step-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.focus-step-button:active:not(:disabled) {
+  background: var(--ui-surface-inset);
+}
+.app-shell .focus-mode .exercise-accordion-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: start;
+  width: auto;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1.4;
+  letter-spacing: -0.4px;
+}
+.app-shell .focus-mode .exercise-accordion-toggle svg {
+  flex-shrink: 0;
+  transform: none;
+  color: var(--muted);
+  width: 14px;
+}
+.app-shell .focus-mode .exercise-title > p {
+  margin: 2px 0 0;
+  font-size: 11px;
+}
+.app-shell .focus-mode .exercise-done-count {
+  color: var(--muted);
+}
+.live-exercise-target {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin: 6px 16px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.live-exercise-target svg {
+  flex-shrink: 0;
+  align-self: center;
+  color: var(--theme-accent, #ac4821);
+}
+.live-exercise-target strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.live-exercise-target[data-kind="paused"] {
+  color: var(--theme-accent, #ac4821);
+}
+.app-shell .workout-page .set-weight-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.set-weight-heading small {
+  font-size: 9px;
+  font-weight: 400;
+}
+.app-shell .set-weight-heading .workout-unit-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  width: auto;
+}
+.app-shell .set-weight-heading .workout-unit-control > select {
+  min-width: 54px;
+  width: 54px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px 0 2px;
+  border-color: transparent;
+  border-radius: 7px;
+  background-color: transparent;
+  color: var(--muted);
+  box-shadow: none;
+  font-size: 16px;
+  text-transform: none;
+}
+.app-shell .workout-page:not(.manual-entry-mode) .set-row {
+  background: transparent;
+  border-bottom-color: var(--ui-border-subtle);
+  padding: 8px 0;
+}
+.app-shell
+  .workout-page:not(.manual-entry-mode)
+  .set-row.complete
+  :is(input, select) {
+  background-color: var(--ui-surface-inset);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.app-shell
+  .workout-page:not(.manual-entry-mode)
+  .set-row.complete
+  .set-type-select {
+  color: var(--theme-success, #39714f);
+  background: color-mix(
+    in srgb,
+    var(--theme-success, #39714f) 10%,
+    var(--surface)
+  );
+}
+.app-shell .workout-page .set-row.next-set > .set-type-select {
+  color: var(--theme-accent, #ac4821);
+  background: color-mix(
+    in srgb,
+    var(--theme-accent, #ac4821) 10%,
+    var(--surface)
+  );
+}
+.app-shell .workout-page .set-row.next-set .workout-number :is(input, select) {
+  border-color: var(--theme-warm-border, #c48d70);
+}
+.app-shell .workout-page .previous-set {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.previous-set-caption {
+  display: none;
+}
+.set-improvement {
+  display: inline-block;
+  color: var(--theme-success, #39714f);
+  margin-left: 8px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.focused-exercise-footer {
+  padding: 0 16px;
+}
+.exercise-logged-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 6px;
+  color: var(--theme-success, #39714f);
+  font-size: 12px;
+}
+.exercise-logged-note .text-btn {
+  margin-left: auto;
+  min-height: 44px;
+  font-size: 11px;
+}
+.focus-mode .exercise-cues:not([open]) {
+  display: none;
+}
+.live-injury-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--theme-accent, #ac4821);
+  font-size: 12px;
+  border: 0;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 6px 0;
+  text-align: left;
+}
+.workout-injury-modal .injury-editor-expanded {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.injury-editor-expanded > summary {
+  display: none;
+}
+.workout-lineup-modal .focus-lineup-items {
+  display: grid;
+  gap: 0;
+  padding: 0;
+}
+.workout-lineup-modal .focus-lineup-items > button {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  padding: 12px 6px;
+  min-height: 64px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+  font-size: 14px;
+}
+.workout-lineup-modal .focus-lineup-items > button:last-child {
+  border-bottom: 0;
+}
+.workout-lineup-modal .focus-lineup-items > button[aria-current="step"] {
+  color: var(--theme-accent, #ac4821);
+  background: var(--theme-accent-soft);
+  border-radius: 8px;
+}
+.lineup-position {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .app-shell .workout-page:not(.manual-entry-mode) .live-session-totals {
+    margin: 8px 0;
+    padding: 2px 0;
+  }
+  .app-shell .workout-page:not(.manual-entry-mode) .workout-exercise-head {
+    padding-inline: 12px;
+  }
+  .live-exercise-target {
+    margin-inline: 12px;
+  }
+  .app-shell .workout-page .set-table-head {
+    align-items: center;
+    margin: 0;
+    padding-block: 0;
+    min-height: 44px;
+  }
+  .app-shell .workout-page .set-row:has(.previous-set:not(.empty)) {
+    grid-template-rows: var(--density-field-height) auto;
+    row-gap: 3px;
+  }
+  .app-shell .workout-page .set-row > .previous-set:not(.empty) {
+    display: block;
+    grid-column: 2 / 4;
+    grid-row: 2;
+    padding: 0 0 1px;
+    text-align: left;
+  }
+  .app-shell .workout-page .set-row > .previous-set::before {
+    content: none;
+  }
+  .previous-set-caption {
+    display: inline;
+  }
+  .focused-exercise-footer {
+    padding-inline: 12px;
+  }
+}
+
+.app-shell .workout-finish-copy .logger-undo {
+  min-height: 44px;
+  border: 0;
+  justify-content: center;
+  gap: 0;
+}
+.app-shell .workout-page .live-add-exercise {
+  display: inline-flex;
+  width: auto;
+}
+.workout-finish-copy .logger-undo > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.app-shell .workout-finish-copy .logger-undo .text-btn {
+  min-height: 44px;
+  padding: 8px;
+  font-size: 12px;
+}
+
+/* Taps never turn the exercise container into a selected surface. */
+.workout-page,
+.workout-page .workout-exercise {
+  -webkit-tap-highlight-color: transparent;
+}
+.app-shell .workout-page .workout-exercise:is(:active, :focus, :focus-within) {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--ui-border-subtle);
+}
+.app-shell .workout-page .workout-number:focus-within {
+  outline: 2px solid var(--focus, var(--accent-ink));
+  outline-offset: 1px;
+  border-radius: 10px;
+}
+.app-shell .workout-page .workout-number :is(input, select):focus {
+  box-shadow: none;
+  outline: none;
+}
+.app-shell .workout-page .set-row.next-set .workout-number :is(input, select) {
+  border-color: var(--line);
+}
+.app-shell .workout-page :is(button, summary):focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+.app-shell .workout-page :is(button, summary):focus-visible {
+  outline: 2px solid var(--focus, var(--accent-ink));
+  outline-offset: 2px;
+}
+.app-shell .workout-page .set-actions-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.app-shell .focus-mode .set-actions-heading .exercise-options-trigger {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+}
+.app-shell .focus-mode .exercise-logged-note .exercise-options-trigger {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+}
+.focused-exercise-footer:empty {
+  display: none;
+}
+.app-shell .focus-mode .cardio-entry-heading > .exercise-options-trigger {
+  order: 3;
+  margin-left: auto;
+}

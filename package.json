@@ -16,7 +16,8 @@
     "test:integration": "node scripts/integration.mjs",
     "test:e2e": "playwright test",
     "audit:ui": "node scripts/ui-audit.mjs",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "check:package": "node scripts/check-public-package.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.0",

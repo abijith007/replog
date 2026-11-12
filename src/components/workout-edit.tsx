@@ -152,9 +152,7 @@ export default function WorkoutEdit({
                 />
               </label>
             </div>
-            <p className="instruction-text">
-              Save changes to update this workout, charts and suggestions.
-            </p>
+
             {error && (
               <p className="form-error" role="alert">
                 {error}

@@ -66,7 +66,7 @@ export default function ProgramBuilder({
     return (
       <Modal
         title="Build a training block"
-        subtitle="Use your routines, rotate lineups, and choose your own lighter weeks."
+
         onClose={() => setEditing(null)}
         wide
       >
@@ -141,8 +141,7 @@ export default function ProgramBuilder({
           </div>
           <h3 className="tool-section-title">Weekly sessions</h3>
           <p className="instruction-text">
-            Your weekly rest days stay in place. A program temporarily supplies
-            the routine assignments; your usual week resumes when it ends.
+            Keeps your rest days. Your usual schedule resumes after the program.
           </p>
           <div className="program-days">
             {[0, 1, 2, 3, 4, 5, 6].map((day) => {
@@ -262,9 +261,8 @@ export default function ProgramBuilder({
           </div>
           <h3 className="tool-section-title">Week-by-week targets</h3>
           <p className="instruction-text">
-            100% follows your normal targets. A lighter week scales suggested
-            loads and set counts; it never marks sets complete. Cardio is
-            unchanged.
+            100% keeps normal targets. Lighter weeks reduce suggestions, not
+            logged work or cardio.
           </p>
           <div className="program-weeks">
             {editing.weeks.map((w, i) => (
@@ -355,7 +353,7 @@ export default function ProgramBuilder({
   return (
     <Modal
       title="Training programs"
-      subtitle="Give the next few weeks a plan. Your existing routines stay yours."
+
       onClose={onClose}
       wide
     >
@@ -425,8 +423,7 @@ export default function ProgramBuilder({
       </div>
       {!state.programs?.length && (
         <p className="instruction-text">
-          Build a block from one to 24 weeks. You can alternate saved variations
-          and set lighter weeks without changing your base routines.
+          1–24 weeks · optional variations and lighter weeks.
         </p>
       )}
       {confirmStop && (

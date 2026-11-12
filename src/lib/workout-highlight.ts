@@ -16,9 +16,27 @@ export function workoutHighlight(workout: Workout, history: Workout[]) {
       title: "Sample workout",
       detail: "Excluded from your progress",
     };
+  if (
+    (workout.programContext?.loadPercent ?? 100) < 100 ||
+    (workout.programContext?.setsPercent ?? 100) < 100
+  )
+    return {
+      kind: "consistent" as const,
+      title: "Planned lighter session",
+      detail: "Training recorded",
+    };
   const end = new Date(workout.completedAt);
   const previous = history.filter(
-    (w) => w.id !== workout.id && localDate(w.completedAt) < localDate(end),
+    (w) =>
+      w.id !== workout.id &&
+      localDate(w.completedAt) < localDate(end) &&
+      w.routineId === workout.routineId &&
+      w.variationId === workout.variationId &&
+      w.gymId === workout.gymId &&
+      (workout.routineId !== null ||
+        w.name.trim().toLowerCase() === workout.name.trim().toLowerCase()) &&
+      (w.programContext?.loadPercent ?? 100) === 100 &&
+      (w.programContext?.setsPercent ?? 100) === 100,
   );
   const improvement = todayWorkoutSummary([...previous, workout], end)
     ?.improvements[0];

@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 const labels: Record<string, string> = {
   overview: "Home",
   profile: "Profile",
-  routines: "Routines",
+  routines: "Workout",
   exercises: "Exercises",
   history: "History",
   progress: "Progress",
@@ -28,7 +28,7 @@ export default function WorkspaceBreadcrumb({
         <li>
           <button
             type="button"
-            title="Go to overview"
+            title="Go to Home"
             onClick={() => onNavigate("overview")}
           >
             Your workspace
@@ -44,7 +44,7 @@ export default function WorkspaceBreadcrumb({
         )}
         <li>
           <ChevronRight size={13} aria-hidden="true" />
-          <span aria-current="page">{labels[page] ?? "Overview"}</span>
+          <span aria-current="page">{labels[page] ?? "Home"}</span>
         </li>
       </ol>
     </nav>

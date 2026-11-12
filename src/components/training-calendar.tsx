@@ -33,6 +33,7 @@ import {
   type PlannedSession,
 } from "@/lib/planning";
 import { Modal } from "./ui";
+import { useViewState } from "./view-memory";
 
 type Update = (fn: (s: AppState) => AppState) => void;
 export function TrainingCalendar({
@@ -40,13 +41,15 @@ export function TrainingCalendar({
   day,
   onEdit,
   now = new Date(),
+  compact = false,
 }: {
   state: AppState;
   now?: Date;
   day: (date: string) => void;
   onEdit: () => void;
+  compact?: boolean;
 }) {
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useViewState("home-week", 0);
   const range = weeklyRange(offset, now);
   const plan = useMemo(
     () => buildPlan(state, range.to, now),
@@ -84,7 +87,9 @@ export function TrainingCalendar({
     return () => observer.disconnect();
   }, [range.from, today]);
   return (
-    <section className="card week-card training-calendar">
+    <section
+      className={`card week-card training-calendar${compact ? " home-week-strip" : ""}`}
+    >
       <div className="card-heading calendar-heading">
         <div className="inline-title">
           <h3>
@@ -122,7 +127,7 @@ export function TrainingCalendar({
           </button>
           <button className="btn secondary edit-week" onClick={onEdit}>
             <Pencil size={13} />
-            Edit weekly plan
+            {compact ? "Edit plan" : "Edit weekly plan"}
           </button>
         </div>
       </div>
@@ -205,45 +210,79 @@ export function TrainingCalendar({
                 year: "numeric",
               })}
               aria-current={date === today ? "date" : undefined}
+              aria-label={
+                compact
+                  ? `${dayDate(date).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}: ${name}. ${caption}. ${dayDate(date).toLocaleDateString(undefined, { weekday: "short" })} ${dayDate(date).getDate()}`
+                  : undefined
+              }
               className={`week-day ${date === today ? "today" : ""} ${done.length ? "done" : ""} ${moved && !s && !done.length ? "moved-day" : ""}`}
               onClick={() => day(date)}
             >
               <span className="week-label">
                 {dayDate(date).toLocaleDateString(undefined, {
                   weekday: "short",
-                })}
+                })}{" "}
                 <b>{dayDate(date).getDate()}</b>
               </span>
-              <strong>
-                {done.length > 0 && <Check size={14} aria-hidden="true" />}
-                {name}
-              </strong>
-              <small>{caption}</small>
-              {date === today && <span className="today-tag">TODAY</span>}
+              {compact ? (
+                <span
+                  className={`home-day-status ${done.length ? "complete" : s?.status === "active" ? "active" : s || template ? "planned" : "rest"}`}
+                  aria-hidden="true"
+                >
+                  {done.length ? <Check size={12} /> : <i />}
+                </span>
+              ) : (
+                <>
+                  <strong>
+                    {done.length > 0 && <Check size={14} aria-hidden="true" />}
+                    {name}
+                  </strong>
+                  <small>{caption}</small>
+                  {date === today && <span className="today-tag">TODAY</span>}
+                </>
+              )}
             </button>
           );
         })}
       </div>
-      <details className="calendar-policy">
-        <summary>Scheduling rules</summary>
-        <div className="calendar-explainer">
+      {!compact && (
+        <details className="calendar-policy">
+          <summary>Scheduling rules</summary>
+          <div className="calendar-explainer">
+            <span>
+              <Coffee size={13} />
+              {plan.settings.restDays.length
+                ? `Rest: ${[...plan.settings.restDays]
+                    .sort((a, b) => a - b)
+                    .map((d) => DAY_NAMES[d].slice(0, 3))
+                    .join(" & ")}`
+                : "No fixed rest days"}
+            </span>
+            <span>
+              <ArrowRight size={13} />
+              {plan.settings.carryForward
+                ? "Missed sessions move to the next available training day"
+                : "Catch-up is manual"}
+            </span>
+          </div>
+        </details>
+      )}
+      {compact && (
+        <p className="home-week-key">
           <span>
-            <Coffee size={13} />
-            {plan.settings.restDays.length
-              ? `Rest: ${[...plan.settings.restDays]
-                  .sort((a, b) => a - b)
-                  .map((d) => DAY_NAMES[d].slice(0, 3))
-                  .join(" & ")}`
-              : "No fixed rest days"}
+            <i className="complete" />
+            Done
           </span>
           <span>
-            <ArrowRight size={13} />
-            {plan.settings.carryForward
-              ? "Missed sessions move to the next available training day"
-              : "Catch-up is manual"}
+            <i className="planned" />
+            Planned
           </span>
-        </div>
-      </details>
+          <span>
+            <i />
+            Open / rest
+          </span>
+        </p>
+      )}
     </section>
   );
 }
@@ -290,12 +329,7 @@ export function WeeklyPlanEditor({
     setAssignments(next);
   }
   return (
-    <Modal
-      title="Your weekly training plan"
-      subtitle="Set your usual week. Move individual sessions whenever life gets in the way."
-      onClose={onClose}
-      wide
-    >
+    <Modal title="Your weekly training plan" onClose={onClose} wide>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -405,16 +439,13 @@ export function WeeklyPlanEditor({
           <span>
             <strong>Automatically carry missed workouts forward</strong>
             <small>
-              Keep the workout order, respect rest days, and use one session per
-              available day. Later sessions shift to avoid piling workouts onto
-              one day.
+              Keeps your order and rest days; one session per available day.
             </small>
           </span>
         </label>
         <div className="planning-help">
-          Weekly changes apply from today. Completed workouts stay on their
-          actual dates, and unfinished earlier sessions stay in your queue. You
-          can move a single workout onto a rest day when you choose.
+          Applies from today. History stays unchanged; unfinished sessions
+          remain queued.
         </div>
         {error && <p className="form-error">{error}</p>}
         <div className="modal-actions">
@@ -840,8 +871,7 @@ export function TrainingDay({
         </button>
       )}
       <p className="fineprint">
-        Moving or skipping a planned session does not change your routine,
-        exercise targets, or completed workout history.
+        Schedule changes leave routines and completed workouts intact.
       </p>
     </Modal>
   );

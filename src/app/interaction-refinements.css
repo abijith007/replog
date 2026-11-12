@@ -1,0 +1,394 @@
+/* Set entry is the primary live-workout content. */
+.app-shell .workout-page .live-session-totals {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+  margin: 6px 0 12px;
+  padding: 5px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.app-shell .live-session-totals > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.app-shell .live-session-totals > span > svg {
+  align-self: center;
+}
+.app-shell .workout-page .live-session-totals strong {
+  display: inline;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.app-shell .live-session-totals small {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.app-shell .workout-page .focus-exercise-picker.focus-lineup {
+  display: block;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.exercise-pager {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 6px;
+  align-items: center;
+}
+.exercise-pager .icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.exercise-pager-current {
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 8px 10px;
+  text-align: left;
+}
+.exercise-pager-current strong {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.exercise-pager-current small {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.exercise-pager-current svg {
+  flex-shrink: 0;
+}
+.exercise-pager-current[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.app-shell .focus-lineup .focus-lineup-items {
+  padding: 8px 0;
+  margin: 0;
+}
+.app-shell .focus-lineup-items[hidden] {
+  display: none !important;
+}
+.app-shell .workout-page .workout-exercise-head {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.app-shell .workout-page .workout-exercise-head > .exercise-icon {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+}
+.app-shell .workout-page .exercise-options-trigger {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px;
+  border: 0;
+  background: transparent;
+}
+.exercise-options-list {
+  display: grid;
+  gap: 8px;
+}
+.exercise-options-list .btn {
+  width: 100%;
+  justify-content: start;
+}
+.app-shell .workout-page .overload-tip {
+  padding: 7px 10px;
+  margin: 0 12px 8px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.app-shell .exercise-cues .load-convention {
+  padding-inline: 0;
+}
+.app-shell .exercise-cues .last-session-preview {
+  margin-inline: 0;
+}
+
+/* Dates form the History structure; each session remains a direct tap target. */
+.history-day-group {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0 14px;
+}
+.history-day-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 12px 0 6px;
+}
+.history-day-heading h3 {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0;
+}
+.history-day-heading > small {
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+.history-list .history-session-row {
+  display: block;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  border-radius: 0;
+}
+.history-day-heading + .history-session-row {
+  border-top: 0;
+}
+.history-session-row .history-session-open {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 72px;
+  gap: 10px;
+  padding: 10px 0;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  text-align: left;
+}
+.history-session-copy {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 5px;
+}
+.history-session-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.history-session-title > strong {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.history-session-title > time {
+  font-size: 0.6875rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.history-session-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.history-session-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.6875rem;
+  color: var(--theme-accent, #a44b26);
+}
+.history-session-context > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.history-session-open > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+/* Five summaries replace the long Settings page; controls retain their state. */
+.settings-sections {
+  display: grid;
+  gap: 10px;
+}
+.settings-section {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  scroll-margin-top: 76px;
+}
+.settings-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 68px;
+  padding: 13px 16px;
+  list-style: none;
+  cursor: pointer;
+}
+.settings-section > summary::-webkit-details-marker {
+  display: none;
+}
+.settings-section > summary > span {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.settings-section > summary strong {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.settings-section > summary small {
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.settings-section > summary > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.settings-section[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+.settings-section[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.settings-section-body {
+  padding: 0 16px;
+}
+.app-shell .settings-section-body > .card {
+  padding: 16px 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.settings-section-body > .card + .card {
+  border-top: 1px solid var(--line);
+}
+.settings-section-body .account-profile > .card-heading,
+.settings-section-body .appearance-card > div:first-child,
+.settings-section-body .unit-preferences-card > .card-heading {
+  display: none;
+}
+.settings-section-body .account-details {
+  margin-top: 14px;
+}
+.settings-section-body .appearance-card {
+  display: block;
+}
+.settings-section-body .theme-options {
+  justify-content: start;
+  flex-wrap: wrap;
+}
+.settings-section-body .device-storage-card {
+  display: block;
+}
+.settings-section-body .device-storage-card > svg {
+  display: none;
+}
+@media (max-width: 760px) {
+  .app-shell .workout-page .set-table {
+    padding-inline: 12px;
+  }
+  .history-day-group {
+    padding-inline: 12px;
+  }
+  .settings-section > summary {
+    padding: 12px 14px;
+  }
+  .settings-section-body {
+    padding-inline: 14px;
+  }
+}
+.help-details {
+  margin-block: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.help-details > summary {
+  display: list-item;
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 12px;
+  cursor: pointer;
+}
+.help-details > div {
+  padding-block: 0 8px;
+  line-height: 1.6;
+}
+.help-details p {
+  margin: 0 0 6px;
+}
+.help-details p:last-child {
+  margin-bottom: 0;
+}
+.session-suggestions > .suggestions-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 600;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.suggestions-toggle > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.suggestions-toggle small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.session-suggestions[data-expanded="true"] > .suggestions-toggle > svg {
+  transform: rotate(180deg);
+}
+.session-suggestions[data-expanded="false"] {
+  padding-block: 6px;
+}
+.session-suggestions[data-expanded="true"] > .suggestions-toggle {
+  margin-bottom: 8px;
+}

@@ -23,6 +23,12 @@
 .routine-card .routine-options > summary {
   min-height: 44px;
   padding-top: 0;
+  justify-content: flex-end;
+  gap: 6px;
+  color: var(--muted);
+}
+.routine-card .routine-options[open] > summary > svg {
+  transform: none;
 }
 /* Closed secondary controls share a row; expanded content gets the full width. */
 .routine-card:has(.routine-lineup:not([open])):has(.routine-options:not([open]))
@@ -45,7 +51,8 @@
 .routine-lineup > summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 6px;
   min-height: 44px;
   font-size: 12px;
   font-weight: 600;
@@ -54,6 +61,10 @@
 }
 .routine-lineup > summary::-webkit-details-marker {
   display: none;
+}
+.routine-lineup > summary > svg,
+.routine-options > summary > svg {
+  flex-shrink: 0;
 }
 .routine-lineup[open] > summary > svg {
   transform: rotate(90deg);

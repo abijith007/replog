@@ -5,6 +5,7 @@ import { insightHistory } from "./insights";
 import { addDays } from "./planning";
 import { e1rm, localDate, weekStart } from "./training";
 import { isTimedHold } from "./exercise-tracking";
+import { qualifiesForStrength } from "./strength-sets";
 
 export function weeklyCheckin(
   state: AppState,
@@ -78,14 +79,7 @@ export function weeklyCheckin(
         )
           continue;
         const estimates = exercise.sets
-          .filter(
-            (row) =>
-              row.done &&
-              row.kind !== "warmup" &&
-              row.weight > 0 &&
-              row.reps >= 1 &&
-              row.reps <= 12,
-          )
+          .filter(qualifiesForStrength)
           .map((row) => e1rm(row.weight, row.reps));
         if (estimates.length)
           values.set(

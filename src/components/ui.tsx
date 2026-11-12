@@ -1,9 +1,24 @@
 "use client";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { APP_NAME } from "@/lib/brand";
-import { X, ArrowUpRight, Activity } from "lucide-react";
+import { ArrowUpRight, Activity } from "lucide-react";
+import ChartSelection, { focusChartControl } from "./chart-selection";
 export const num = (n: number, dec = 0) =>
   n.toLocaleString(undefined, { maximumFractionDigits: dec });
+export function HelpDetails({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="help-details">
+      <summary>{title}</summary>
+      <div>{children}</div>
+    </details>
+  );
+}
 export function Mark({ small = false }: { small?: boolean }) {
   return (
     <div className={"brand " + (small ? "small" : "")}>
@@ -21,90 +36,7 @@ export function Mark({ small = false }: { small?: boolean }) {
     </div>
   );
 }
-let openModals = 0;
-let previousOverflow = "";
-export function Modal({
-  title,
-  subtitle,
-  children,
-  onClose,
-  wide = false,
-  className = "",
-  footer,
-  canClose = true,
-}: {
-  title: string;
-  subtitle?: string;
-  children: ReactNode;
-  onClose: () => void;
-  wide?: boolean;
-  className?: string;
-  footer?: ReactNode;
-  canClose?: boolean;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  useEffect(() => {
-    const d = ref.current;
-    const opener =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    if (openModals === 0) {
-      previousOverflow = document.documentElement.style.overflow;
-      document.documentElement.style.overflow = "hidden";
-    }
-    openModals++;
-    d?.showModal();
-    return () => {
-      const x = window.scrollX,
-        y = window.scrollY;
-      d?.close();
-      openModals = Math.max(0, openModals - 1);
-      if (openModals === 0)
-        document.documentElement.style.overflow = previousOverflow;
-      if (document.querySelector("dialog[open]")) return;
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
-      else {
-        const main = document.querySelector("main");
-        main?.setAttribute("tabindex", "-1");
-        main?.focus({ preventScroll: true });
-      }
-      window.scrollTo({ left: x, top: y, behavior: "instant" });
-    };
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      className={["modal", wide && "wide", className].filter(Boolean).join(" ")}
-      onCancel={(event) => {
-        if (!canClose) event.preventDefault();
-        else onClose();
-      }}
-      onClick={(e) => {
-        if (canClose && e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="modal-head">
-        <div>
-          <h2 id={titleId}>{title}</h2>
-          {subtitle && <p>{subtitle}</p>}
-        </div>
-        <button
-          className="icon-btn"
-          aria-label="Close dialog"
-          disabled={!canClose}
-          onClick={onClose}
-        >
-          <X size={20} />
-        </button>
-      </div>
-      <div className="modal-body">{children}</div>
-      {footer && <div className="modal-footer">{footer}</div>}
-    </dialog>
-  );
-}
+export { default as Modal } from "./modal-surface";
 export function Empty({
   title,
   text,
@@ -137,6 +69,10 @@ export function Chart({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
+  const [selection, setSelection] = useState<number | null>(null);
+  const shadeId = useId();
+  const selected =
+    selection !== null && selection < values.length ? selection : null;
   useEffect(() => {
     const el = container.current;
     if (!el) return;
@@ -159,94 +95,126 @@ export function Chart({
     .join(" ");
   return (
     <div className="chart" ref={container}>
-      <svg
-        viewBox={`0 0 ${w} ${h}`}
-        role="img"
-        aria-label={values
-          .map((v, i) => `${labels[i]}: ${num(v, 1)} ${unit}`)
-          .join(", ")}
-      >
-        <defs>
-          <linearGradient
-            id={`shade${color.replace("#", "")}`}
-            x1="0"
-            y1="0"
-            x2="0"
-            y2="1"
-          >
-            <stop offset="0%" stopColor={color} stopOpacity=".17" />
-            <stop offset="100%" stopColor={color} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {[0, 1, 2, 3].map((i) => (
-          <g key={i}>
-            <line
-              x1={p}
-              x2={w - p}
-              y1={p + (i * (h - 2 * p)) / 3}
-              y2={p + (i * (h - 2 * p)) / 3}
-              stroke="#e9ece5"
-              strokeDasharray="3 5"
-            />
-            <text
-              x={0}
-              y={p + (i * (h - 2 * p)) / 3 + 4}
-              fill="#696270"
-              fontSize="11"
-            >
-              {num(
-                (max * (1 - i / 3)) / (max > 1000 ? 1000 : 1),
-                max > 1000 ? 1 : 0,
-              )}
-              {max > 1000 ? "k" : ""}
-            </text>
-          </g>
-        ))}
-        {values.length > 0 && (
-          <>
-            <path
-              d={`${path} L ${w - p} ${h - p} L ${p} ${h - p} Z`}
-              fill={`url(#shade${color.replace("#", "")})`}
-            />
-            <path
-              d={path}
-              fill="none"
-              stroke={color}
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            {points.map(([x, y], i) => (
-              <g key={i}>
-                <circle
-                  cx={x}
-                  cy={y}
-                  r="4"
-                  fill="white"
-                  stroke={color}
-                  strokeWidth="2"
-                >
-                  <title>
-                    {labels[i]}: {num(values[i], 1)} {unit}
-                  </title>
-                </circle>
-                {(i % Math.ceil(values.length / (w < 450 ? 4 : 8)) === 0 ||
-                  i === values.length - 1) && (
-                  <text
-                    x={x}
-                    y={h - 7}
-                    textAnchor="middle"
-                    fill="#696270"
-                    fontSize="11"
-                  >
-                    {labels[i]}
-                  </text>
+      <div className="interactive-chart-plot">
+        <svg
+          viewBox={`0 0 ${w} ${h}`}
+          role="img"
+          aria-label={values
+            .map((v, i) => `${labels[i]}: ${num(v, 1)} ${unit}`)
+            .join(", ")}
+        >
+          <defs>
+            <linearGradient id={shadeId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity=".17" />
+              <stop offset="100%" stopColor={color} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[0, 1, 2, 3].map((i) => (
+            <g key={i}>
+              <line
+                x1={p}
+                x2={w - p}
+                y1={p + (i * (h - 2 * p)) / 3}
+                y2={p + (i * (h - 2 * p)) / 3}
+                stroke="#e9ece5"
+                strokeDasharray="3 5"
+              />
+              <text
+                x={0}
+                y={p + (i * (h - 2 * p)) / 3 + 4}
+                fill="#696270"
+                fontSize="11"
+              >
+                {num(
+                  (max * (1 - i / 3)) / (max > 1000 ? 1000 : 1),
+                  max > 1000 ? 1 : 0,
                 )}
-              </g>
-            ))}
-          </>
-        )}
-      </svg>
+                {max > 1000 ? "k" : ""}
+              </text>
+            </g>
+          ))}
+          {values.length > 0 && (
+            <>
+              <path
+                d={`${path} L ${w - p} ${h - p} L ${p} ${h - p} Z`}
+                fill={`url(#${shadeId})`}
+              />
+              <path
+                d={path}
+                fill="none"
+                stroke={color}
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {points.map(([x, y], i) => (
+                <g key={i}>
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={selected === i ? 6 : 4}
+                    fill="white"
+                    stroke={color}
+                    strokeWidth="2"
+                  >
+                    <title>
+                      {labels[i]}: {num(values[i], 1)} {unit}
+                    </title>
+                  </circle>
+                  {(i % Math.ceil(values.length / (w < 450 ? 4 : 8)) === 0 ||
+                    i === values.length - 1) && (
+                    <text
+                      x={x}
+                      y={h - 7}
+                      textAnchor="middle"
+                      fill="#696270"
+                      fontSize="11"
+                    >
+                      {labels[i]}
+                    </text>
+                  )}
+                </g>
+              ))}
+            </>
+          )}
+        </svg>
+        <div className="chart-point-controls" aria-label="Chart dates">
+          {points.map(([x, y], i) => (
+            <button
+              key={i}
+              type="button"
+              className="chart-point-target"
+              aria-label={`${labels[i]}: ${num(values[i], 1)} ${unit}. Show chart details`}
+              aria-pressed={selected === i}
+              style={{ left: `${(x / w) * 100}%`, top: `${(y / h) * 100}%` }}
+              onClick={(event) => {
+                focusChartControl(event.currentTarget);
+                setSelection(i);
+              }}
+            />
+          ))}
+        </div>
+      </div>
+      {selected !== null && (
+        <ChartSelection
+          title={labels[selected]}
+          onClose={() => setSelection(null)}
+        >
+          <p>
+            <strong>
+              {num(values[selected], 1)} {unit}
+            </strong>
+            {selected > 0 && (
+              <>
+                {" "}
+                · {values[selected] - values[selected - 1] > 0 ? "+" : ""}
+                {num(values[selected] - values[selected - 1], 1)} {unit} vs{" "}
+                {labels[selected - 1]}
+              </>
+            )}
+          </p>
+        </ChartSelection>
+      )}
       <details className="chart-values">
         <summary>View chart values</summary>
         <table>

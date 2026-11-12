@@ -97,17 +97,7 @@ export default function AuthScreen({
       </div>
       <div className="auth-form-side">
         <div className="auth-form">
-          <span className="pill">BUILT AROUND YOU</span>
-          <h2>
-            {register
-              ? "Start tracking your workouts."
-              : "Good to have you back."}
-          </h2>
-          <p>
-            {register
-              ? "Create your private training space. Your first great session starts here."
-              : "Your routines, your progress, your next session. All right here."}
-          </p>
+          <h2>{register ? "Create an account" : "Welcome back"}</h2>
           <form onSubmit={submit}>
             {register && (
               <label>
@@ -192,11 +182,7 @@ export default function AuthScreen({
           )}
           <div className="privacy-note">
             <ShieldCheck size={19} />
-            <span>
-              Private by design.
-              <br />
-              <small>Your training data lives on your own server.</small>
-            </span>
+            <span>Training data stays on your server.</span>
           </div>
         </div>
         <span className="auth-copyright">

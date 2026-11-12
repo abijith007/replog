@@ -145,12 +145,7 @@ export default function BodyProgress({
     }
   }
   return (
-    <Modal
-      title="Body progress"
-      subtitle="Measurements and private photos, alongside your training history."
-      onClose={onClose}
-      wide
-    >
+    <Modal title="Body progress" onClose={onClose} wide>
       <div className="tool-tabs" role="group" aria-label="Body progress view">
         <button
           aria-pressed={tab === "measurements"}
@@ -325,9 +320,8 @@ export default function BodyProgress({
         <>
           <p className="photo-privacy">
             <Camera size={18} />
-            Photos require your signed-in account. They are stored on your
-            server, stripped of embedded metadata, and never included in workout
-            share cards.
+            Private server storage · metadata removed · excluded from workout
+            shares.
           </p>
           <div className="photo-upload-fields form-grid">
             <label>

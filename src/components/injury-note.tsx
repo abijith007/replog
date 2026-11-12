@@ -4,12 +4,17 @@ type Injury = NonNullable<Workout["injury"]>;
 export function InjuryEditor({
   value,
   onChange,
+  expanded = false,
 }: {
   value?: Workout["injury"];
+  expanded?: boolean;
   onChange: (value: Injury | null) => void;
 }) {
   return (
-    <details className="injury-editor">
+    <details
+      className={`injury-editor${expanded ? " injury-editor-expanded" : ""}`}
+      open={expanded || undefined}
+    >
       <summary>
         Injury / pain{value ? ` · ${value.area || "Session affected"}` : ""}
       </summary>
@@ -79,8 +84,7 @@ export function InjuryEditor({
               Exclude from performance comparisons and load suggestions
             </label>
             <p className="fineprint">
-              Your actual sets, volume, muscle map and attendance stay recorded.
-              This is your training context, not a diagnosis.
+              Activity stays recorded. This is context, not a diagnosis.
             </p>
           </>
         )}

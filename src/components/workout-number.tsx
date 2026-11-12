@@ -70,7 +70,9 @@ export default function WorkoutNumber({
             ? "Reps"
             : bodyweight && suggestion === 0
               ? "Bodyweight"
-              : String(Number(suggestion.toFixed(2)))
+              : suggestion > 0
+                ? String(Number(suggestion.toFixed(2)))
+                : "Weight"
         }
         inputMode={kind === "reps" ? "numeric" : "decimal"}
         min={kind === "reps" ? 1 : 0}

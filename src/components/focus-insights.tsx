@@ -259,10 +259,7 @@ export default function FocusInsights({
               ))}
             </ol>
             <h4>Where your working sets went</h4>
-            <p>
-              Primary muscle tags only. Overlap between muscles is not counted;
-              zero means no sets logged for that tag in this period.
-            </p>
+            <p>Primary-muscle sets only.</p>
             <ul className="focus-muscle-list">
               {focus.coverage.map((muscle) => (
                 <li key={muscle.muscle}>

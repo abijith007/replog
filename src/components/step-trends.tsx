@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
 import type { AppState } from "@/lib/model";
 import {
   stepPeriodInsights,
@@ -9,6 +9,8 @@ import {
 } from "@/lib/steps";
 import { localDate } from "@/lib/training";
 import { num } from "./ui";
+import { useViewState } from "./view-memory";
+import ChartSelection, { focusChartControl } from "./chart-selection";
 
 const label = (date: string) =>
   new Date(date + "T12:00:00").toLocaleDateString(undefined, {
@@ -23,9 +25,17 @@ export default function StepTrends({
   state: AppState;
   today?: string;
 }) {
-  const [period, setPeriod] = useState<StepInsightPeriod>("week");
-  const [anchor, setAnchor] = useState(today);
-  const [selection, setSelection] = useState<number | null>(null);
+  const [period, setPeriod] = useViewState<StepInsightPeriod>(
+    "step-period",
+    "week",
+  );
+  const [anchor, setAnchor] = useViewState("step-anchor", today);
+  const [selection, setSelection] = useViewState<{
+    period: StepInsightPeriod;
+    anchor: string;
+    key: string;
+  } | null>("step-selection", null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const descriptionId = useId();
   const chart = useRef<HTMLDivElement>(null);
   const [availableWidth, setAvailableWidth] = useState(600);
@@ -41,10 +51,12 @@ export default function StepTrends({
     () => stepPeriodInsights(state, period, anchor, today),
     [state, period, anchor, today],
   );
-  const selectedIndex = Math.min(
-    selection ?? trend.buckets.length - 1,
-    trend.buckets.length - 1,
-  );
+  const rememberedIndex =
+    selection?.period === period && selection.anchor === anchor
+      ? trend.buckets.findIndex((bucket) => bucket.key === selection.key)
+      : -1;
+  const selectedIndex =
+    rememberedIndex >= 0 ? rememberedIndex : trend.buckets.length - 1;
   const selected = trend.buckets[selectedIndex];
   const ceiling =
     Math.max(trend.goal, ...trend.buckets.map((bucket) => bucket.value ?? 0)) *
@@ -53,11 +65,18 @@ export default function StepTrends({
   const chartWidth = Math.max(availableWidth, trend.buckets.length * 44 + 40);
   const width = (chartWidth - 40) / trend.buckets.length;
   useEffect(() => {
-    // A newly opened period starts at its latest date, including on narrow phones.
-    if (chart.current) chart.current.scrollLeft = chart.current.scrollWidth;
-  }, [period, anchor, chartWidth]);
+    // Keep the remembered day visible when reopening a horizontally scrolling chart.
+    if (chart.current)
+      chart.current.scrollLeft = Math.max(
+        0,
+        20 + selectedIndex * width - (chart.current.clientWidth - width) / 2,
+      );
+  }, [period, anchor, chartWidth, selectedIndex, width]);
   const select = (index: number) => {
-    setSelection(index);
+    const bucket = trend.buckets[index];
+    if (!bucket) return;
+    setSelection({ period, anchor, key: bucket.key });
+    setDetailsOpen(true);
     const element = chart.current;
     if (!element) return;
     const left = 20 + index * width;
@@ -76,6 +95,7 @@ export default function StepTrends({
         ? "Monthly daily averages"
         : "Weekly daily averages";
   const navigate = (direction: -1 | 1) => {
+    setDetailsOpen(false);
     setAnchor(shiftStepPeriod(period, anchor, direction));
     setSelection(null);
   };
@@ -218,7 +238,10 @@ export default function StepTrends({
                   tabIndex={index === selectedIndex ? 0 : -1}
                   aria-label={`${bucket.label}: ${valueText(bucket)}`}
                   aria-pressed={index === selectedIndex}
-                  onClick={() => select(index)}
+                  onClick={(event) => {
+                    focusChartControl(event.currentTarget);
+                    select(index);
+                  }}
                   onKeyDown={(event) => {
                     const next =
                       event.key === "Home"
@@ -299,45 +322,68 @@ export default function StepTrends({
           </svg>
         </div>
         <p className="step-chart-help">
-          Tap a bar to view its steps.
+          Tap a bar for details.
           {chartWidth > availableWidth + 1 ? " Swipe for more dates." : ""}
         </p>
-        <div className="step-day-selector">
-          <button
-            className="icon-btn"
-            aria-label={
-              trend.granularity === "day"
-                ? "Previous step day"
-                : "Previous chart period"
-            }
-            disabled={selectedIndex === 0}
-            onClick={() => select(selectedIndex - 1)}
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <output aria-live="polite">
-            <span>{selected.label}</span>
+        <button
+          className="step-detail-trigger"
+          type="button"
+          onClick={(event) => {
+            focusChartControl(event.currentTarget);
+            setDetailsOpen(true);
+          }}
+          aria-label={`Step details: ${selected.label}, ${valueText(selected)}`}
+        >
+          <span>
+            {selected.label}
             <strong>{valueText(selected)}</strong>
-            {trend.granularity !== "day" && (
-              <small>
-                {num(selected.total)} total · {selected.loggedDays}/
-                {selected.eligibleDays} days logged
-              </small>
-            )}
-          </output>
-          <button
-            className="icon-btn"
-            aria-label={
-              trend.granularity === "day"
-                ? "Next step day"
-                : "Next chart period"
-            }
-            disabled={selectedIndex === trend.buckets.length - 1}
-            onClick={() => select(selectedIndex + 1)}
+          </span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+        {detailsOpen && (
+          <ChartSelection
+            className="step-point-details"
+            title={selected.label}
+            onClose={() => setDetailsOpen(false)}
+            closeLabel="Close step details"
           >
-            <ChevronRight size={18} />
-          </button>
-        </div>
+            <div className="step-day-selector">
+              <button
+                className="icon-btn"
+                aria-label={
+                  trend.granularity === "day"
+                    ? "Previous step day"
+                    : "Previous chart period"
+                }
+                disabled={selectedIndex === 0}
+                onClick={() => select(selectedIndex - 1)}
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <output aria-live="polite">
+                <strong>{valueText(selected)}</strong>
+                {trend.granularity !== "day" && (
+                  <small>
+                    {num(selected.total)} total · {selected.loggedDays}/
+                    {selected.eligibleDays} days logged
+                  </small>
+                )}
+              </output>
+              <button
+                className="icon-btn"
+                aria-label={
+                  trend.granularity === "day"
+                    ? "Next step day"
+                    : "Next chart period"
+                }
+                disabled={selectedIndex === trend.buckets.length - 1}
+                onClick={() => select(selectedIndex + 1)}
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </ChartSelection>
+        )}
       </div>
       <div className="step-trend-notes">
         <p>
@@ -350,7 +396,7 @@ export default function StepTrends({
           </strong>
           <span>
             {trend.change === null
-              ? `Log at least 3 days in each period to compare daily averages.`
+              ? `Logged days: ${Math.min(3, trend.loggedDays)}/3 now · ${Math.min(3, trend.previous.loggedDays)}/3 previously.`
               : `${trend.partial ? "Same portion of previous period" : "Previous period"}: ${trend.comparisonLabel} · ${trend.loggedDays} vs ${trend.previous.loggedDays} days logged.`}
           </span>
         </p>
@@ -358,18 +404,17 @@ export default function StepTrends({
           <strong>
             {trend.longestStreak
               ? `${trend.longestStreak}-day goal streak`
-              : "Every logged day counts"}
+              : "No goal streak yet"}
           </strong>
           <span>
             {trend.longestStreak
-              ? "Longest consecutive run at your current goal within this period."
-              : "Log regularly to build a clearer picture of your daily movement."}
+              ? "Longest streak this period."
+              : "Log steps to begin."}
           </span>
         </p>
       </div>
       <p className="step-trend-footnote">
-        Unlogged days aren’t counted as zero. A logged zero is included. Goal
-        comparisons use your current {num(trend.goal)}-step goal.
+        Logged days only · current goal {num(trend.goal)} steps.
       </p>
     </section>
   );

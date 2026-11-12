@@ -126,7 +126,7 @@ export default function TrainingInsights({
   return (
     <Modal
       title="Your training insights"
-      subtitle="Patterns from your logs. A plan you can adjust."
+
       onClose={onClose}
       wide
     >
@@ -383,24 +383,16 @@ export default function TrainingInsights({
             <TrendingUp size={19} />
             <h3>What your logs show</h3>
           </div>
-          <p>
-            Records start with your first log. Comparisons appear as you repeat
-            each movement.
-          </p>
+
           {insights.history.some((w) => w.injury?.excludeFromPerformance) && (
             <p className="injury-context-hint">
-              Pain-limited sessions stay in activity totals but do not influence
-              rep patterns or progression. Reduced work may reflect the injury
-              you recorded.
+              Pain-limited sessions count as activity, not progression.
             </p>
           )}
           {!insights.history.length ? (
             <div className="insight-empty">
               <strong>Your first log starts the picture</strong>
-              <p>
-                Log a workout you have already done, or complete a live session.
-                Rep patterns appear after three comparable training days.
-              </p>
+              <p>Log a workout to begin.</p>
               <button className="btn secondary" onClick={onLog}>
                 Log a completed workout
               </button>
@@ -502,9 +494,7 @@ export default function TrainingInsights({
               </div>
               {!patterns.length && insights.movements.length > 0 && (
                 <p className="insight-note">
-                  These sessions are included. Rep trends need three logged days
-                  of the same exercise at the same load and set count. Until
-                  then, your recorded sets and session comparisons appear below.
+                  Rep trends need 3 dates at the same load and set count.
                 </p>
               )}
               <InsightExerciseHistory
@@ -517,8 +507,7 @@ export default function TrainingInsights({
               {insights.activity.cardioMinutes > 0 &&
                 !insights.movements.length && (
                   <p className="insight-note">
-                    Your logged cardio contributes to activity totals. Weighted
-                    rep patterns apply to strength exercises.
+                    Cardio counts toward activity totals.
                   </p>
                 )}
               <details className="insight-week-history">
@@ -556,9 +545,7 @@ export default function TrainingInsights({
                       ))}
                   </div>
                   <p className="insight-note">
-                    Primary muscle per exercise; overlapping muscle work is not
-                    counted. This describes your logs, not a recovery or balance
-                    assessment.
+                    Primary muscles only · not a recovery assessment.
                   </p>
                 </>
               )}

@@ -62,9 +62,7 @@ async function seed(page: Page, live = false) {
   return s;
 }
 async function saved(page: Page) {
-  await expect(page.locator(".sync-status")).toContainText(
-    "Synced",
-  );
+  await expect(page.locator(".sync-status")).toContainText("Synced");
 }
 const saveButton = (page: Page) =>
   page
@@ -156,7 +154,9 @@ test("manual workout entry survives reload and saves actual sets without disturb
   expect((await state(page)).draft).toEqual(before.draft);
   expect((await state(page)).workouts).toHaveLength(0);
   await page.reload();
-  await page.locator(".manual-entry-banner").click();
+  await page
+    .getByRole("button", { name: "Continue entry", exact: true })
+    .click();
   const completedExercise = page.getByRole("button", {
     name: "Bench Press",
     exact: true,
@@ -202,7 +202,7 @@ test("manual workout entry survives reload and saves actual sets without disturb
   expect(w.exercises[0].sets[0].weight).toBeCloseTo(135 / 2.2046226218, 9);
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await expect(page.locator(".history-item").first()).toContainText(
-    "LOGGED LATER",
+    "Logged later",
   );
   await page.reload();
   await visitSection(page, "History");
