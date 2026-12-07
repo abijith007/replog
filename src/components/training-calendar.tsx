@@ -88,7 +88,7 @@ export function TrainingCalendar({
   }, [range.from, today]);
   return (
     <section
-      className={`card week-card training-calendar${compact ? " home-week-strip" : ""}`}
+      className={`card week-card training-calendar${compact ? " training-calendar-compact" : ""}`}
     >
       <div className="card-heading calendar-heading">
         <div className="inline-title">

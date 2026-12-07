@@ -96,6 +96,46 @@ const saved = async (page: Page) => {
   );
   return (await (await page.request.get("/api/state")).json()).state;
 };
+test("Home weekly calendar keeps the week controls and all seven days separate", async ({ page }) => {
+  await setup(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Close dialog" }).click();
+  const calendar = page.locator(".home-week-overview .training-calendar");
+  const days = calendar.locator(".week-grid > button");
+  const controls = calendar.locator(".calendar-controls");
+  const legend = calendar.locator(".home-week-key");
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(days).toHaveCount(7);
+    await expect(days.first()).toContainText("Sun");
+    await expect(days.last()).toContainText("Sat");
+    await expect.poll(async () => calendar.evaluate((element) => {
+      const card = element.getBoundingClientRect();
+      const header = element.querySelector(".calendar-controls")!.getBoundingClientRect();
+      const footer = element.querySelector(".home-week-key")!.getBoundingClientRect();
+      const boxes = [...element.querySelectorAll(".week-grid > button")].map(
+        (button) => button.getBoundingClientRect(),
+      );
+      return boxes.every((day, index) =>
+        day.width >= 30 &&
+        day.left >= card.left &&
+        day.right <= card.right &&
+        day.top >= header.bottom - 1 &&
+        day.bottom <= footer.top + 1 &&
+        (index === 0 || day.left >= boxes[index - 1].right - 1),
+      );
+    })).toBe(true);
+    await expect(controls).toBeVisible();
+    await expect(legend).toBeVisible();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await controls.getByRole("button", { name: "Next training week" }).click();
+  await expect(calendar.getByRole("heading")).toHaveText("Next week");
+  await controls.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(calendar.getByRole("heading")).toHaveText("This week");
+  await calendar.locator('button[aria-current="date"]').click();
+  await expect(page.getByRole("dialog")).toContainText("Lower");
+});
+
 test("calendar skips appear only on their effective date and removal persists with exact undo", async ({
   page,
 }) => {

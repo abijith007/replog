@@ -214,7 +214,7 @@ test("visual Home stays concise and its muscle map and week strip open actual lo
       await expect(page.locator(".home-section-collapsed:visible")).toHaveCount(
         0,
       );
-      const calendar = page.locator(".home-week-strip");
+      const calendar = page.locator(".training-calendar-compact");
       await expect(calendar.locator(".week-day")).toHaveCount(7);
       await expect(calendar.locator(".week-day").first()).toContainText("Sun");
       await expect(calendar.locator(".week-day").last()).toContainText("Sat");
@@ -258,7 +258,7 @@ test("visual Home stays concise and its muscle map and week strip open actual lo
         });
     }
   }
-  await page.locator('.home-week-strip [aria-current="date"]').click();
+  await page.locator('.training-calendar-compact [aria-current="date"]').click();
   await expect(page.getByRole("dialog")).toContainText(latest.name);
   await page
     .getByRole("dialog")

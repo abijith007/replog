@@ -391,42 +391,42 @@
 .home-recent-empty p {
   margin: 0 0 8px;
 }
-.home-dashboard .home-week-strip.card {
+.home-dashboard .training-calendar-compact.card {
   padding: 12px 16px;
 }
-.home-dashboard .home-week-strip .card-heading {
+.home-dashboard .training-calendar-compact .card-heading {
   margin: 0 0 6px;
   gap: 6px;
   align-items: center;
 }
-.home-dashboard .home-week-strip .inline-title {
+.home-dashboard .training-calendar-compact .inline-title {
   flex-wrap: wrap;
   gap: 3px 10px;
 }
-.home-dashboard .home-week-strip h3 {
+.home-dashboard .training-calendar-compact h3 {
   font-size: 0.9375rem;
 }
-.home-dashboard .home-week-strip .inline-title > span {
+.home-dashboard .training-calendar-compact .inline-title > span {
   font-size: 0.6875rem;
 }
-.home-dashboard .home-week-strip .calendar-controls {
+.home-dashboard .training-calendar-compact .calendar-controls {
   gap: 0;
   flex-wrap: wrap;
 }
-.home-dashboard .home-week-strip .calendar-controls .icon-btn {
+.home-dashboard .training-calendar-compact .calendar-controls .icon-btn {
   min-width: 32px;
   width: 32px;
   min-height: 36px;
   height: 36px;
   padding: 4px;
 }
-.home-dashboard .home-week-strip .edit-week {
+.home-dashboard .training-calendar-compact .edit-week {
   width: auto;
   min-height: 36px;
   font-size: 0.75rem;
   padding: 4px 8px;
 }
-.home-dashboard .home-week-strip .week-grid {
+.home-dashboard .training-calendar-compact .week-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
@@ -434,7 +434,7 @@
   padding: 0;
   margin: 0;
 }
-.home-dashboard .home-week-strip .week-day {
+.home-dashboard .training-calendar-compact .week-day {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -449,18 +449,18 @@
   gap: 4px;
   flex: initial;
 }
-.home-dashboard .home-week-strip .week-day.today {
+.home-dashboard .training-calendar-compact .week-day.today {
   background: var(--theme-accent-soft, #fff2e9);
   border-color: var(--theme-accent, #bd5428);
 }
-.home-dashboard .home-week-strip .week-label {
+.home-dashboard .training-calendar-compact .week-label {
   display: grid;
   justify-items: center;
   gap: 3px;
   font-size: 0.625rem;
   line-height: 1.2;
 }
-.home-dashboard .home-week-strip .week-label b {
+.home-dashboard .training-calendar-compact .week-label b {
   font-size: 0.875rem;
   color: var(--ink);
 }
@@ -559,24 +559,23 @@
   .home-dashboard .home-panel {
     padding: 14px;
   }
-  .home-dashboard .home-week-strip.card {
+  .home-dashboard .training-calendar-compact.card {
     padding: 10px 12px;
   }
-  .home-dashboard .home-week-strip .card-heading {
-    flex-direction: row;
-    flex-wrap: wrap;
+  .home-dashboard .training-calendar-compact .card-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
   }
-  .home-dashboard .home-week-strip .inline-title > span {
+  .home-dashboard .training-calendar-compact .edit-week svg {
     display: none;
   }
-  .home-dashboard .home-week-strip .edit-week svg {
-    display: none;
-  }
-  .home-dashboard .home-week-strip .calendar-controls {
+  .home-dashboard .training-calendar-compact .calendar-controls {
+    justify-content: flex-start;
     width: auto;
-    margin-left: auto;
+    margin: 0;
   }
-  .home-dashboard .home-week-strip .week-day {
+  .home-dashboard .training-calendar-compact .week-day {
     min-height: 62px;
   }
   .home-dashboard .home-layout-heading > span {
@@ -795,7 +794,7 @@
 .home-mini-map .muscle-map-view-label {
   display: none;
 }
-.home-dashboard .home-week-overview .home-week-strip.card {
+.home-dashboard .home-week-overview .training-calendar-compact.card {
   padding: 8px 0 0;
   margin: 0;
   border: 0;
