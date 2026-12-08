@@ -17,9 +17,11 @@ type Item = {
 export default function HomeSections({
   items,
   compact = false,
+  desktopSupplement,
 }: {
   items: Item[];
   compact?: boolean;
+  desktopSupplement?: ReactNode;
 }) {
   const [preferences, setPreferences] = useViewState<{
     order: string[];
@@ -44,44 +46,57 @@ export default function HomeSections({
     [next[index], next[destination]] = [next[destination], next[index]];
     setPreferences((current) => ({ ...current, order: next }));
   };
-  const sectionList = (
-    <div className="home-section-list">
-      {order.map((id, index) => {
-        const item = items.find((item) => item.id === id)!;
-        const paired =
-          compact &&
-          !collapsed(item) &&
-          ["muscles", "recent"].includes(id) &&
-          [order[index - 1], order[index + 1]].some((neighbor) => {
-            const other = items.find((candidate) => candidate.id === neighbor);
-            return (
-              other &&
-              !collapsed(other) &&
-              ["muscles", "recent"].includes(other.id)
-            );
-          });
+  const renderItem = (id: string, index: number) => {
+    const item = items.find((item) => item.id === id)!;
+    const paired =
+      compact &&
+      !collapsed(item) &&
+      ["muscles", "recent"].includes(id) &&
+      [order[index - 1], order[index + 1]].some((neighbor) => {
+        const other = items.find((candidate) => candidate.id === neighbor);
         return (
-          <div
-            key={id}
-            data-home-section={id}
-            data-home-paired={paired || undefined}
-            hidden={compact && collapsed(item)}
-          >
-            {collapsed(item) ? (
-              <button
-                className="home-section-collapsed"
-                aria-expanded={false}
-                onClick={() => toggle(item)}
-              >
-                <span>{item.title}</span>
-                <ChevronDown size={17} />
-              </button>
-            ) : (
-              item.content
-            )}
-          </div>
+          other &&
+          !collapsed(other) &&
+          ["muscles", "recent"].includes(other.id)
         );
-      })}
+      });
+    return (
+      <div
+        key={id}
+        data-home-section={id}
+        data-home-paired={paired || undefined}
+        hidden={compact && collapsed(item)}
+      >
+        {collapsed(item) ? (
+          <button
+            className="home-section-collapsed"
+            aria-expanded={false}
+            onClick={() => toggle(item)}
+          >
+            <span>{item.title}</span>
+            <ChevronDown size={17} />
+          </button>
+        ) : (
+          item.content
+        )}
+      </div>
+    );
+  };
+  const splitDefault = compact && Boolean(desktopSupplement) && !preferences.order.length;
+  const weeklyPanels = new Set(["calendar", "recent"]);
+  const sectionList = (
+    <div className="home-section-list" data-default-order={splitDefault}>
+      {splitDefault ? (
+        <>
+          <div className="home-section-column">
+            {order.map((id, index) => !weeklyPanels.has(id) && renderItem(id, index))}
+            {desktopSupplement}
+          </div>
+          <div className="home-section-column">
+            {order.map((id, index) => weeklyPanels.has(id) && renderItem(id, index))}
+          </div>
+        </>
+      ) : order.map(renderItem)}
     </div>
   );
   return (

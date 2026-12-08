@@ -38,6 +38,7 @@ import MuscleLogDetails from "./muscle-log-details";
 import WorkoutHighlight from "./workout-highlight";
 import HomeSections from "./home-sections";
 import { TrainingCalendar } from "./training-calendar";
+import TrainingHeatmap from "./training-heatmap";
 import { Modal, MuscleFigure, num } from "./ui";
 
 export function weeklyVolumes(s: AppState, weeks = 8) {
@@ -228,6 +229,16 @@ export default function Dashboard({
       month: "short",
       day: "numeric",
     });
+  const monthStart = localDate(new Date(now.getFullYear(), now.getMonth(), 1));
+  const monthEnd = localDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  const monthlyWorkoutCounts = new Map<string, number>();
+  let monthlyTotal = 0;
+  for (const workout of realHistory) {
+    const date = localDate(workout.startedAt);
+    if (date < monthStart) continue;
+    monthlyWorkoutCounts.set(date, (monthlyWorkoutCounts.get(date) ?? 0) + 1);
+    monthlyTotal++;
+  }
   const renderFocus = (inline = false) => (
     <button
       className={`home-insight-line${inline ? " home-session-focus" : ""}`}
@@ -427,6 +438,31 @@ export default function Dashboard({
       </div>
       <HomeSections
         compact
+        desktopSupplement={(
+          <section className="home-panel home-desktop-activity" aria-labelledby="home-activity-title">
+            <div className="home-panel-heading">
+              <div>
+                <h3 id="home-activity-title">Training activity</h3>
+                <p>
+                  {now.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+                  {` · ${monthlyTotal} ${monthlyTotal === 1 ? "workout" : "workouts"}`}
+                </p>
+              </div>
+              <button className="text-btn" onClick={() => nav("progress")}>
+                Progress <ChevronRight size={14} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="training-heatmap">
+              <TrainingHeatmap
+                from={monthStart}
+                through={monthEnd}
+                today={todayDate}
+                workoutCount={(date) => monthlyWorkoutCounts.get(date) ?? 0}
+                onDay={day}
+              />
+            </div>
+          </section>
+        )}
         items={[
           {
             id: "metrics",
