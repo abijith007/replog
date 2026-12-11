@@ -746,7 +746,10 @@ export default function Forma() {
       refreshing.current = true;
       const ownerId = loadedUser.current;
       try {
-        const r = await serverFetch("/api/state", { cache: "no-store" });
+        const r = await serverFetch("/api/state", {
+          cache: "no-store",
+          headers: { "If-None-Match": `"${ownerId}:${version.current}"` },
+        });
         if (loadedUser.current !== ownerId) return;
         if (r.status === 401) {
           authBlocked.current = true;
@@ -755,8 +758,10 @@ export default function Forma() {
           setSyncError("Sign in to sync the changes saved on this device.");
           return;
         }
-        if (!r.ok) return;
-        const b = await r.json();
+        if (!r.ok && r.status !== 304) return;
+        const b = r.status === 304
+          ? { ownerId, version: version.current }
+          : await r.json();
         if (loadedUser.current !== ownerId) return;
         if (b.ownerId !== loadedUser.current) {
           blocked.current = true;

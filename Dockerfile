@@ -23,5 +23,9 @@ COPY --chown=node:node scripts/backup.mjs ./scripts/backup.mjs
 RUN mkdir -p /app/data /app/backups && chown -R node:node /app/data /app/backups
 USER node
 EXPOSE 3005
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://127.0.0.1:3005/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD bash -ec '\
+  exec 3<>/dev/tcp/127.0.0.1/3005; \
+  printf "GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3; \
+  read -rt 4 -u 3 protocol status reason; \
+  test "$status" = 200'
 CMD ["node", "server.js"]

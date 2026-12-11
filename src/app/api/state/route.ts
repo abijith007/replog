@@ -1,6 +1,6 @@
 import { preserveInjuryContext } from "@/lib/workout-context";
 import { currentUser, checkOrigin, jsonBody } from "@/lib/auth";
-import { loadState, saveState } from "@/lib/db";
+import { db, loadState, saveState } from "@/lib/db";
 import { stateSchema } from "@/lib/model";
 import { EXERCISES } from "@/lib/exercises";
 import { validateReferences } from "@/lib/training";
@@ -8,16 +8,23 @@ import { sameState } from "@/lib/sync-merge";
 import { repeatedWorkoutSaves } from "@/lib/workout-duplicates";
 import { preserveMachineSetups } from "@/lib/machine-setups";
 export const runtime = "nodejs";
-export async function GET() {
+export async function GET(req: Request) {
   const user = await currentUser();
   if (!user)
     return Response.json({ error: "Please sign in." }, { status: 401 });
-  return Response.json(
-    { ...loadState(user.id), ownerId: user.id },
-    {
-      headers: { "Cache-Control": "no-store" },
-    },
-  );
+  const headers = { "Cache-Control": "private, no-store" };
+  const tag = (version: number) => `"${user.id}:${version}"`;
+  const previous = req.headers.get("if-none-match");
+  if (previous) {
+    const row = db().prepare("SELECT version FROM app_state WHERE user_id=?")
+      .get(user.id) as { version: number } | undefined;
+    if (row && previous === tag(row.version))
+      return new Response(null, { status: 304, headers: { ...headers, ETag: previous } });
+  }
+  const data = loadState(user.id);
+  return Response.json({ ...data, ownerId: user.id }, {
+    headers: { ...headers, ETag: tag(data.version) },
+  });
 }
 export async function PUT(req: Request) {
   try {
