@@ -219,6 +219,8 @@ type StateConflict = { state: AppState; version: number; baseState?: AppState };
 export default function Forma() {
   const [user, setUser] = useState<User | null>(null),
     [canRegister, setCanRegister] = useState(false),
+    [authentik, setAuthentik] = useState(false),
+    [needsPassword, setNeedsPassword] = useState(false),
     [loading, setLoading] = useState(true),
     [fatal, setFatal] = useState(""),
     [state, setState] = useState<AppState | null>(null),
@@ -678,6 +680,8 @@ export default function Forma() {
         if (!response.ok) throw new Error("Unable to check your session.");
         const body = await response.json();
         setCanRegister(body.canRegister);
+        setAuthentik(body.authentik === true);
+        setNeedsPassword(body.needsPassword === true);
         if (body.user) return load(body.user);
         const local = await readLocalProfile().catch(() => undefined);
         if (local) {
@@ -1240,6 +1244,7 @@ export default function Forma() {
   if (!user || !state)
     return (
       <AuthScreen
+        authentik={authentik}
         canRegister={canRegister}
         onLogin={(u) => {
           setLoading(true);
@@ -2736,7 +2741,13 @@ export default function Forma() {
         />
       )}
       {popup?.type === "password" && (
-        <PasswordDialog onClose={() => setPopup(null)} notify={notify} />
+        <PasswordDialog
+          first={needsPassword}
+          login={authentik ? user.username || user.email : undefined}
+          onSaved={() => setNeedsPassword(false)}
+          onClose={() => setPopup(null)}
+          notify={notify}
+        />
       )}
       {popup?.type === "steps" && (
         <DailySteps
@@ -2823,9 +2834,15 @@ export default function Forma() {
   );
 }
 function PasswordDialog({
+  first,
+  login,
+  onSaved,
   onClose,
   notify,
 }: {
+  first: boolean;
+  login?: string;
+  onSaved: () => void;
   onClose: () => void;
   notify: (s: string) => void;
 }) {
@@ -2833,7 +2850,7 @@ function PasswordDialog({
     [busy, setBusy] = useState(false);
   return (
     <Modal
-      title="Keep your space secure"
+      title={first ? "Set a RepLog password" : "Keep your space secure"}
       subtitle="Changing your password signs out your other devices."
       onClose={onClose}
     >
@@ -2851,7 +2868,8 @@ function PasswordDialog({
             });
             const b = await r.json();
             if (!r.ok) throw new Error(b.error);
-            notify("Password changed. Other devices signed out.");
+            onSaved();
+            notify("Password saved. Other devices signed out.");
             onClose();
           } catch (e) {
             setError(
@@ -2862,7 +2880,8 @@ function PasswordDialog({
           }
         }}
       >
-        <label>
+        {login && <p>Sign in with Authentik or use <strong>{login}</strong> with your RepLog password.</p>}
+        {!first && <label>
           Current password
           <input
             name="current"
@@ -2871,7 +2890,7 @@ function PasswordDialog({
             required
             maxLength={128}
           />
-        </label>
+        </label>}
         <label>
           New password
           <input
@@ -2887,7 +2906,7 @@ function PasswordDialog({
         {error && <div className="form-error">{error}</div>}
         <div className="modal-actions">
           <button className="btn primary" disabled={busy}>
-            {busy ? "Updating…" : "Change password"}
+            {busy ? "Updating…" : first ? "Set password" : "Change password"}
           </button>
         </div>
       </form>

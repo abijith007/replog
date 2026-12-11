@@ -17,9 +17,11 @@ export type User = {
   avatarVersion?: string | null;
 };
 export default function AuthScreen({
+  authentik,
   canRegister,
   onLogin,
 }: {
+  authentik: boolean;
   canRegister: boolean;
   onLogin: (user: User) => void;
 }) {
@@ -98,6 +100,12 @@ export default function AuthScreen({
       <div className="auth-form-side">
         <div className="auth-form">
           <h2>{register ? "Create an account" : "Welcome back"}</h2>
+          {authentik && (
+            <>
+              <a className="btn secondary" href="/api/auth/oidc/start">Sign in with Authentik</a>
+              <p className="auth-switch">Or use your RepLog password</p>
+            </>
+          )}
           <form onSubmit={submit}>
             {register && (
               <label>

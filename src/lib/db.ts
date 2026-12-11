@@ -13,6 +13,7 @@ export function db() {
   singleton.pragma("foreign_keys = ON");
   singleton.pragma("busy_timeout = 5000");
   singleton.exec(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,password TEXT NOT NULL,created_at TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS oidc_accounts (issuer TEXT NOT NULL,subject TEXT NOT NULL,user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(issuer,subject));
  CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS app_state (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,version INTEGER NOT NULL DEFAULT 0,data TEXT NOT NULL,updated_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY,attempts INTEGER NOT NULL,reset_at INTEGER NOT NULL);
@@ -20,6 +21,11 @@ export function db() {
  `);
   singleton
     .transaction(() => {
+      // Earlier OIDC accounts have a random, unusable password until the owner sets one.
+      const identityColumns = singleton.pragma("table_info(oidc_accounts)") as { name: string }[];
+      if (!identityColumns.some(column => column.name === "password_set")) {
+        singleton.exec("ALTER TABLE oidc_accounts ADD COLUMN password_set INTEGER NOT NULL DEFAULT 0");
+      }
       const columns = singleton.prepare("PRAGMA table_info(users)").all() as {
         name: string;
       }[];

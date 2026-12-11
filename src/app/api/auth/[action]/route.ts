@@ -15,13 +15,22 @@ import {
   jsonBody,
 } from "@/lib/auth";
 export const runtime = "nodejs";
+function ownerIdentity(userId: string) {
+  const { AUTHENTIK_ISSUER, AUTHENTIK_SUBJECT } = process.env;
+  if (!AUTHENTIK_ISSUER || !AUTHENTIK_SUBJECT) return;
+  return db().prepare(
+    "SELECT password_set FROM oidc_accounts WHERE user_id=? AND issuer=? AND subject=?",
+  ).get(userId, AUTHENTIK_ISSUER, AUTHENTIK_SUBJECT) as { password_set: number } | undefined;
+}
+
 export async function GET() {
   const user = await refreshSession();
   const n = (
     db().prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }
   ).n;
   return Response.json(
-    { user, canRegister: n === 0 || process.env.ALLOW_SIGNUP === "true" },
+    { user, needsPassword: user ? ownerIdentity(user.id)?.password_set === 0 : false,
+      authentik: Boolean(process.env.AUTHENTIK_ISSUER), canRegister: !process.env.AUTHENTIK_ISSUER && (n === 0 || process.env.ALLOW_SIGNUP === "true") },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -36,6 +45,8 @@ export async function POST(
       await endSession();
       return Response.json({ ok: true });
     }
+    if (process.env.AUTHENTIK_ISSUER && action === "signup")
+      return Response.json({ error: "Registration is closed." }, { status: 403 });
     const body = await jsonBody(req);
     if (action === "profile") {
       const user = await currentUser();
@@ -128,21 +139,29 @@ export async function POST(
       rateLimit(`password:${user.id}`);
       const b = z
         .object({
-          current: z.string().min(1).max(256),
+          current: z.string().min(1).max(256).optional(),
           password: z.string().min(12).max(128),
         })
         .parse(body);
+      const identity = ownerIdentity(user.id);
+      if (process.env.AUTHENTIK_ISSUER && !identity)
+        return Response.json({ error: "Account access denied." }, { status: 403 });
+      const first = identity?.password_set === 0;
       const row = db()
         .prepare("SELECT password FROM users WHERE id=?")
         .get(user.id) as { password: string };
-      if (!passwordMatches(b.current, row.password))
+      if (!first && (!b.current || !passwordMatches(b.current, row.password)))
         throw new Error("Current password is incorrect.");
+      const hash = passwordHash(b.password);
       db().transaction(() => {
-        db()
-          .prepare("UPDATE users SET password=? WHERE id=?")
-          .run(passwordHash(b.password), user.id);
+        const changed = db()
+          .prepare("UPDATE users SET password=? WHERE id=? AND password=?")
+          .run(hash, user.id, row.password);
+        if (!changed.changes) throw new Error("Your password changed. Sign in again.");
+        if (first)
+          db().prepare("UPDATE oidc_accounts SET password_set=1 WHERE user_id=?").run(user.id);
         db().prepare("DELETE FROM sessions WHERE user_id=?").run(user.id);
-      })();
+      }).immediate();
       await setSession(user.id);
       return Response.json({ ok: true });
     }
@@ -228,7 +247,7 @@ export async function POST(
       input.password,
       user?.password ?? "00000000000000000000000000000000:" + "00".repeat(64),
     );
-    if (!user || !valid)
+    if (!user || !valid || (process.env.AUTHENTIK_ISSUER && !ownerIdentity(user.id)?.password_set))
       return Response.json(
         { error: "Email, username, or password is incorrect." },
         { status: 401 },
