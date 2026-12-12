@@ -1,3 +1,5 @@
+"use client";
+import { useState } from "react";
 import type { WeightUnit } from "@/lib/model";
 import type { overallBodyweightStrength } from "@/lib/overall-strength";
 import { toDisplay, unitLabel } from "@/lib/units";
@@ -16,6 +18,7 @@ export default function StrengthContributors({
   onSelect?: () => void;
   scope?: "step" | "trend";
 }) {
+  const [showAll, setShowAll] = useState(false);
   const rows = scope === "trend" ? point.drivers : point.contributors;
   if (!rows.length) return null;
   const set = (row: { weight: number; reps: number }) =>
@@ -38,11 +41,12 @@ export default function StrengthContributors({
           })}
         </small>
       </div>
-      {rows.slice(0, 3).map((row) => {
+      {(showAll ? rows : rows.slice(0, 3)).map((row) => {
         const content = (
           <>
             <span>
               <strong>{row.name}</strong>
+              <small>{row.muscle}</small>
               <small>
                 {set(row.previous)} → {set(row.current)}
               </small>
@@ -77,11 +81,16 @@ export default function StrengthContributors({
           </div>
         );
       })}
-      {scope === "trend" && rows.some((row) => Math.abs(row.change) < 0.05) && (
-        <p className="strength-driver-note">
-          A lift can be steady while the mix of matched comparisons changes the
-          index.
-        </p>
+      {rows.length > 3 && (
+        <button
+          type="button"
+          className="text-btn"
+          onClick={() => setShowAll(!showAll)}
+        >
+          {showAll
+            ? "Show fewer lifts"
+            : `See all ${rows.length} contributing lifts`}
+        </button>
       )}
     </section>
   );

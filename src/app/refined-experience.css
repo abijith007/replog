@@ -1,92 +1,87 @@
 /* Shared refinement pass: content first, with secondary tools disclosed on demand. */
-.routine-card .routine-lineup {
-  grid-column: 1 / -1;
-  grid-row: 5;
-  margin-top: 0;
+.app-shell .routine-card .routine-content {
+  --routine-inset: 14px;
+  position: relative;
+  display: block;
+  padding: var(--routine-inset);
 }
-.routine-card:has(.routine-lineup) .routine-options {
-  grid-row: 6;
+.app-shell .routine-card .routine-options {
+  margin: 0;
+  border: 0;
 }
-.routine-card .routine-content {
-  gap: 8px 12px;
-  padding: 16px;
+.app-shell .routine-card .routine-options > summary {
+  display: block;
+  padding: 0 82px 0 0;
 }
-.routine-card .routine-days {
-  margin-top: 0;
-}
-.routine-card .routine-lineup-preview {
-  margin: 2px 0 6px;
-}
-.routine-card .routine-options {
-  margin-top: 0;
-}
-.routine-card .routine-options > summary {
+.app-shell .routine-card .routine-start {
+  position: absolute;
+  top: var(--routine-inset);
+  right: var(--routine-inset);
+  width: auto;
+  min-width: 70px;
   min-height: 44px;
-  padding-top: 0;
-  justify-content: flex-end;
-  gap: 6px;
-  color: var(--muted);
+  padding-inline: 9px;
 }
-.routine-card .routine-options[open] > summary > svg {
-  transform: none;
+.routine-card-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.35;
 }
-/* Closed secondary controls share a row; expanded content gets the full width. */
-.routine-card:has(.routine-lineup:not([open])):has(.routine-options:not([open]))
-  .routine-lineup {
-  grid-column: 1;
-  grid-row: 5;
-}
-.routine-card:has(.routine-lineup:not([open])):has(.routine-options:not([open]))
-  .routine-options {
-  grid-column: 2;
-  grid-row: 5;
-  border-top: 0;
-}
-.routine-card:has(.routine-options[open]) .routine-lineup {
-  grid-column: 1 / -1;
-}
-.routine-card:has(.routine-options[open]) .routine-options {
-  grid-row: 6;
-}
-.routine-lineup > summary {
+.routine-title-line {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  min-height: 44px;
-  font-size: 12px;
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
+  gap: 5px;
+  margin-inline-start: -3px;
+  overflow-wrap: anywhere;
 }
-.routine-lineup > summary::-webkit-details-marker {
-  display: none;
+.routine-title-line > svg {
+  flex: none;
+  color: var(--muted);
 }
-.routine-lineup > summary > svg,
-.routine-options > summary > svg {
-  flex-shrink: 0;
-}
-.routine-lineup[open] > summary > svg {
+.routine-options[open] .routine-title-line > svg {
   transform: rotate(90deg);
 }
-.routine-lineup .routine-preview {
-  margin: 0 0 10px;
-  padding-top: 4px;
+.routine-card-meta {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+.app-shell .routine-card .routine-lineup-preview {
+  display: flex;
+  min-height: 0;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-weight: 400;
+}
+.app-shell .routine-card .routine-preview-names {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.routine-options .routine-preview {
+  margin: 10px 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 2px;
   min-height: 0;
 }
-.routine-lineup .routine-preview > div {
+.routine-options .routine-preview > div {
   display: flex;
-  flex-direction: row;
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 0;
+  padding: 6px 0;
 }
-.routine-lineup .routine-preview span {
+.routine-options .routine-preview span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.routine-lineup .routine-preview b {
+.routine-options .routine-preview b {
   flex-shrink: 0;
 }
 .routine-secondary-tools {
@@ -192,6 +187,33 @@
   margin-left: 6px;
 }
 .overall-strength-summary small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.strength-region-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+.strength-region-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.strength-region-summary span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.strength-region-summary strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.strength-region-summary small {
   color: var(--muted);
   font-size: 11px;
 }

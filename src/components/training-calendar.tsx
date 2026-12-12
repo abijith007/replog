@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -28,6 +28,7 @@ import {
   dayDate,
   planningFor,
   resetSession,
+  ROTATION_BREAK_DAYS,
   shortDate,
   weeklyRange,
   type PlannedSession,
@@ -42,12 +43,14 @@ export function TrainingCalendar({
   onEdit,
   now = new Date(),
   compact = false,
+  vertical = false,
 }: {
   state: AppState;
   now?: Date;
   day: (date: string) => void;
   onEdit: () => void;
   compact?: boolean;
+  vertical?: boolean;
 }) {
   const [offset, setOffset] = useViewState("home-week", 0);
   const range = weeklyRange(offset, now);
@@ -88,7 +91,7 @@ export function TrainingCalendar({
   }, [range.from, today]);
   return (
     <section
-      className={`card week-card training-calendar${compact ? " training-calendar-compact" : ""}`}
+      className={`card week-card training-calendar${compact && !vertical ? " training-calendar-compact" : ""}${vertical ? " training-calendar-vertical" : ""}`}
     >
       <div className="card-heading calendar-heading">
         <div className="inline-title">
@@ -101,6 +104,10 @@ export function TrainingCalendar({
           </h3>
           <span>
             {shortDate(range.from)} — {shortDate(range.to)}
+            {vertical &&
+              (plan.settings.rotationStartRoutineId
+                ? " · Rotation"
+                : " · Fixed week")}
           </span>
         </div>
         <div className="calendar-controls">
@@ -211,7 +218,7 @@ export function TrainingCalendar({
               })}
               aria-current={date === today ? "date" : undefined}
               aria-label={
-                compact
+                compact && !vertical
                   ? `${dayDate(date).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}: ${name}. ${caption}. ${dayDate(date).toLocaleDateString(undefined, { weekday: "short" })} ${dayDate(date).getDate()}`
                   : undefined
               }
@@ -224,7 +231,7 @@ export function TrainingCalendar({
                 })}{" "}
                 <b>{dayDate(date).getDate()}</b>
               </span>
-              {compact ? (
+              {compact && !vertical ? (
                 <span
                   className={`home-day-status ${done.length ? "complete" : s?.status === "active" ? "active" : s || template ? "planned" : "rest"}`}
                   aria-hidden="true"
@@ -238,7 +245,9 @@ export function TrainingCalendar({
                     {name}
                   </strong>
                   <small>{caption}</small>
-                  {date === today && <span className="today-tag">TODAY</span>}
+                  {!vertical && date === today && (
+                    <span className="today-tag">TODAY</span>
+                  )}
                 </>
               )}
             </button>
@@ -260,9 +269,13 @@ export function TrainingCalendar({
             </span>
             <span>
               <ArrowRight size={13} />
-              {plan.settings.carryForward
-                ? "Missed sessions move to the next available training day"
-                : "Catch-up is manual"}
+              {plan.settings.rotationStartRoutineId
+                ? plan.settings.restartAfterBreak
+                  ? `Routine rotation restarts after ${ROTATION_BREAK_DAYS} full days without a rotation workout`
+                  : "Rest days keep your place in the rotation"
+                : plan.settings.carryForward
+                  ? "Missed sessions move to the next available training day"
+                  : "Catch-up is manual"}
             </span>
           </div>
         </details>
@@ -299,6 +312,16 @@ export function WeeklyPlanEditor({
   const settings = planningFor(state);
   const [rests, setRests] = useState(settings.restDays),
     [carry, setCarry] = useState(settings.carryForward);
+  const [rotationStart, setRotationStart] = useState(
+    settings.rotationStartRoutineId ?? "",
+  );
+  const [restartAfterBreak, setRestartAfterBreak] = useState(
+    settings.restartAfterBreak ?? false,
+  );
+  const [rotating, setRotating] = useState(
+    Boolean(settings.rotationStartRoutineId),
+  );
+  const orderId = useId();
   const [assignments, setAssignments] = useState<Record<number, string[]>>(() =>
     Object.fromEntries(
       [0, 1, 2, 3, 4, 5, 6].map((day) => [
@@ -308,6 +331,37 @@ export function WeeklyPlanEditor({
     ),
   );
   const [error, setError] = useState("");
+  const routines = state.routines.map((r) => ({
+    ...r,
+    days: DAY_NAMES.flatMap((_, day) =>
+      !rests.includes(day) && assignments[day]?.includes(r.id) ? [day] : [],
+    ),
+  }));
+  const rotationRoutines = routines
+    .filter((routine) => routine.days.length > 0)
+    .sort((a, b) => a.days[0] - b.days[0]);
+  const restartRoutine = rotating
+    ? (rotationRoutines.find((r) => r.id === rotationStart) ??
+      rotationRoutines[0])
+    : undefined;
+  const upcoming = restartRoutine
+    ? buildPlan({
+        ...state,
+        routines,
+        planning: {
+          ...settings,
+          restDays: rests,
+          startsOn: localDate(),
+          rotationStartRoutineId: restartRoutine.id,
+          restartAfterBreak,
+        },
+      })
+        .sessions.filter(
+          (session) => session.status === "planned" && session.date,
+        )
+        .sort((a, b) => a.date!.localeCompare(b.date!))
+        .slice(0, 5)
+    : [];
   function setRest(day: number, on: boolean) {
     setRests(
       on
@@ -329,124 +383,212 @@ export function WeeklyPlanEditor({
     setAssignments(next);
   }
   return (
-    <Modal title="Your weekly training plan" onClose={onClose} wide>
+    <Modal
+      title="Your weekly training plan"
+      className="weekly-plan-dialog"
+      onClose={onClose}
+      wide
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const routines = state.routines.map((r) => ({
-            ...r,
-            days: [0, 1, 2, 3, 4, 5, 6].filter(
-              (day) => !rests.includes(day) && assignments[day]?.includes(r.id),
-            ),
-          }));
-          if (routines.some((r) => r.days.length > 7)) {
-            setError("Check your weekly assignments.");
+          if (rotating && !restartRoutine) {
+            setError("Assign a routine to a training day to use rotation.");
             return;
           }
-          onSave(applyWeeklyPlan(state, routines, rests, carry));
+          onSave(
+            applyWeeklyPlan(
+              state,
+              routines,
+              rests,
+              carry,
+              undefined,
+              restartRoutine?.id ?? null,
+              restartAfterBreak,
+            ),
+          );
         }}
       >
-        <div className="planning-preset">
+        <div
+          className="weekly-plan-modes"
+          role="group"
+          aria-label="Workout order"
+        >
           <button
             type="button"
-            className="btn secondary"
+            aria-pressed={!rotating}
             onClick={() => {
-              setRests([1, 4]);
-              arrange([1, 4]);
+              setRotating(false);
+              setError("");
             }}
           >
-            Rest Monday & Thursday
+            Fixed week
           </button>
           <button
             type="button"
-            className="text-btn"
-            onClick={() => arrange(rests)}
+            aria-pressed={rotating}
+            onClick={() => {
+              setRotating(true);
+              setError("");
+            }}
           >
-            Arrange routines on training days
+            Rotation
           </button>
         </div>
-        <div className="weekly-editor">
-          {[0, 1, 2, 3, 4, 5, 6].map((day) => (
-            <div
-              className={
-                "weekly-editor-row " + (rests.includes(day) ? "rest" : "")
-              }
-              key={day}
-            >
-              <div className="weekly-day-name">
-                <strong>{DAY_NAMES[day]}</strong>
-                <label>
+        {rotating && (
+          <>
+            {restartRoutine ? (
+              <div className="rotation-plan-setting">
+                <label htmlFor={orderId}>Start with</label>
+                <select
+                  id={orderId}
+                  aria-describedby={`${orderId}-note`}
+                  value={restartRoutine.id}
+                  onChange={(event) => setRotationStart(event.target.value)}
+                >
+                  {rotationRoutines.map((routine) => (
+                    <option key={routine.id} value={routine.id}>
+                      {routine.name}
+                    </option>
+                  ))}
+                </select>
+                <label id={`${orderId}-note`}>
                   <input
                     type="checkbox"
-                    aria-label={`${DAY_NAMES[day]} is a rest day`}
-                    checked={rests.includes(day)}
-                    onChange={(e) => setRest(day, e.target.checked)}
-                  />
-                  Rest day
+                    checked={restartAfterBreak}
+                    onChange={(e) => setRestartAfterBreak(e.target.checked)}
+                  />{" "}
+                  Restart after {ROTATION_BREAK_DAYS} full days off
                 </label>
               </div>
-              {rests.includes(day) ? (
-                <span className="weekly-rest-label">
-                  <Coffee size={17} />
-                  Reserved for recovery
-                </span>
-              ) : (
-                <div className="weekly-assignment">
-                  <select
-                    aria-label={`${DAY_NAMES[day]} routine`}
-                    value={
-                      assignments[day]?.length === 1 ? assignments[day][0] : ""
-                    }
-                    onChange={(e) =>
-                      setAssignments({
-                        ...assignments,
-                        [day]: e.target.value ? [e.target.value] : [],
-                      })
-                    }
-                  >
-                    <option value="">
-                      {assignments[day]?.length > 1
-                        ? `${assignments[day].length} routines assigned`
-                        : "Open day · no fixed workout"}
-                    </option>
-                    {state.routines.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                  {assignments[day]?.length > 1 && (
-                    <small>
-                      {assignments[day]
-                        .map(
-                          (id) => state.routines.find((r) => r.id === id)?.name,
-                        )
-                        .join(", ")}{" "}
-                      · catch-up uses one session per day
-                    </small>
-                  )}
+            ) : (
+              <p className="fineprint">
+                Assign a routine to a training day to use rotation.
+              </p>
+            )}
+            {upcoming.length > 0 && (
+              <ol className="rotation-upcoming" aria-label="Upcoming workouts">
+                {upcoming.map((session, index) => (
+                  <li key={session.id}>
+                    <span>{index === 0 ? "Next" : index + 1}</span>
+                    <strong>{session.routine.name}</strong>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </>
+        )}
+        <details className="weekly-plan-days" open={!rotating}>
+          <summary>Training days &amp; routine order</summary>
+          <div className="planning-preset">
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => {
+                setRests([1, 4]);
+                arrange([1, 4]);
+              }}
+            >
+              Rest Monday & Thursday
+            </button>
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => arrange(rests)}
+            >
+              Arrange routines on training days
+            </button>
+          </div>
+          <div className="weekly-editor">
+            {[0, 1, 2, 3, 4, 5, 6].map((day) => (
+              <div
+                className={
+                  "weekly-editor-row " + (rests.includes(day) ? "rest" : "")
+                }
+                key={day}
+              >
+                <div className="weekly-day-name">
+                  <strong>{DAY_NAMES[day]}</strong>
+                  <label>
+                    <input
+                      type="checkbox"
+                      aria-label={`${DAY_NAMES[day]} is a rest day`}
+                      checked={rests.includes(day)}
+                      onChange={(e) => setRest(day, e.target.checked)}
+                    />
+                    Rest day
+                  </label>
                 </div>
-              )}
+                {rests.includes(day) ? (
+                  <span className="weekly-rest-label">
+                    <Coffee size={17} />
+                    Reserved for recovery
+                  </span>
+                ) : (
+                  <div className="weekly-assignment">
+                    <select
+                      aria-label={`${DAY_NAMES[day]} routine`}
+                      value={
+                        assignments[day]?.length === 1
+                          ? assignments[day][0]
+                          : ""
+                      }
+                      onChange={(e) =>
+                        setAssignments({
+                          ...assignments,
+                          [day]: e.target.value ? [e.target.value] : [],
+                        })
+                      }
+                    >
+                      <option value="">
+                        {assignments[day]?.length > 1
+                          ? `${assignments[day].length} routines assigned`
+                          : "Open day · no fixed workout"}
+                      </option>
+                      {state.routines.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                    {assignments[day]?.length > 1 && (
+                      <small>
+                        {assignments[day]
+                          .map(
+                            (id) =>
+                              state.routines.find((r) => r.id === id)?.name,
+                          )
+                          .join(", ")}{" "}
+                        · catch-up uses one session per day
+                      </small>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </details>
+        {!rotating && (
+          <>
+            <label className="planning-toggle">
+              <input
+                type="checkbox"
+                checked={carry}
+                onChange={(e) => setCarry(e.target.checked)}
+              />
+              <span>
+                <strong>Automatically carry missed workouts forward</strong>
+                <small>
+                  Keeps your order and rest days, with one session per available
+                  day.
+                </small>
+              </span>
+            </label>
+            <div className="planning-help">
+              Changes apply from today. Earlier unfinished sessions stay queued.
             </div>
-          ))}
-        </div>
-        <label className="planning-toggle">
-          <input
-            type="checkbox"
-            checked={carry}
-            onChange={(e) => setCarry(e.target.checked)}
-          />
-          <span>
-            <strong>Automatically carry missed workouts forward</strong>
-            <small>
-              Keeps your order and rest days; one session per available day.
-            </small>
-          </span>
-        </label>
-        <div className="planning-help">
-          Applies from today. History stays unchanged; unfinished sessions
-          remain queued.
-        </div>
+          </>
+        )}
         {error && <p className="form-error">{error}</p>}
         <div className="modal-actions">
           <button className="btn secondary" type="button" onClick={onClose}>
@@ -748,7 +890,7 @@ export function TrainingDay({
                     <button
                       className="text-btn danger-text"
                       onClick={() => remove(s)}
-                      aria-label={`Remove ${s.routine.name} from calendar`}
+                      title={`Remove ${s.routine.name} from calendar`}
                     >
                       <Trash2 size={14} />
                       Remove from calendar

@@ -1,5 +1,85 @@
 import { performanceEligible } from "./workout-context";
-import type { Workout, WorkoutExercise } from "./model";
+import type { SetEntry, Workout, WorkoutExercise } from "./model";
+
+/** Use the last recorded set, even if an earlier row was filled in last. */
+export function latestRecordedSet(exercise: WorkoutExercise) {
+  const logged = exercise.sets.filter(
+    (row) => row.done && row.reps > 0 && Number.isFinite(row.weight),
+  );
+  const lastRecorded = logged.reduce<SetEntry | undefined>(
+    (last, row) =>
+      row.recordedAt !== undefined && row.recordedAt >= (last?.recordedAt ?? -1)
+        ? row
+        : last,
+    undefined,
+  );
+  return (
+    lastRecorded ??
+    logged.find((row) => row.id === exercise.weightAnchorSetId) ??
+    logged.at(-1)
+  );
+}
+
+export function recentRecordedSet(
+  workouts: Workout[],
+  exerciseId: string,
+  before: number,
+  excludeId: string,
+) {
+  const cutoff = Math.min(before, Date.now());
+  let mostRecent: SetEntry | undefined;
+  let mostRecentTime = -Infinity;
+  for (const workout of workouts) {
+    const completedAt = Date.parse(workout.completedAt);
+    if (
+      workout.sample ||
+      workout.id === excludeId ||
+      !(completedAt <= cutoff && completedAt > mostRecentTime)
+    )
+      continue;
+    const exercise = workout.exercises.find(
+      (entry) => entry.exerciseId === exerciseId,
+    );
+    const row = exercise && latestRecordedSet(exercise);
+    if (row) {
+      mostRecent = row;
+      mostRecentTime = completedAt;
+    }
+  }
+  return mostRecent;
+}
+
+export function repPickerChoices({
+  value,
+  suggestion,
+  anchorReps,
+  expanded,
+  max,
+  nearbyRadius = 5,
+}: {
+  value: number | null;
+  suggestion: number;
+  anchorReps?: number;
+  expanded: boolean;
+  max: number;
+  nearbyRadius?: number;
+}) {
+  const nearby = !expanded && anchorReps !== undefined;
+  const start = nearby ? Math.max(1, anchorReps - nearbyRadius) : 1;
+  const end = Math.min(max, nearby ? anchorReps + nearbyRadius : 30);
+  return [
+    ...new Set(
+      [
+        ...Array.from(
+          { length: Math.max(0, end - start + 1) },
+          (_, i) => start + i,
+        ),
+        ...(anchorReps !== undefined ? [anchorReps] : [suggestion]),
+        ...(value === null ? [] : [value]),
+      ].filter((n) => Number.isInteger(n) && n >= 1 && n <= max),
+    ),
+  ].sort((a, b) => a - b);
+}
 
 /** Explicit weight edits win, including when an earlier set is edited later. */
 export function latestEnteredWeight(exercise: WorkoutExercise) {

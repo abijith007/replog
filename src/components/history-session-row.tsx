@@ -9,10 +9,14 @@ export default function HistorySessionRow({
   workout: w,
   state,
   onOpen,
+  selected,
+  showDate = false,
 }: {
   workout: Workout;
   state: AppState;
   onOpen: () => void;
+  selected?: boolean;
+  showDate?: boolean;
 }) {
   const unit = getReportUnit(state.settings);
   const sets = workSets(w).length;
@@ -31,12 +35,20 @@ export default function HistorySessionRow({
       <button
         className="workout-feed-open history-session-open"
         onClick={onOpen}
-        aria-label={`View ${w.name} ${new Date(w.startedAt).toLocaleDateString()} ${time}`}
+        aria-pressed={selected}
       >
+        <span className="sr-only">View </span>
         <span className="history-session-copy">
           <span className="history-session-title">
             <strong>{w.name}</strong>
-            <time dateTime={w.startedAt}>{time}</time>
+            <time dateTime={w.startedAt} title={time}>
+              {showDate
+                ? new Date(w.startedAt).toLocaleDateString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                  })
+                : time}
+            </time>
           </span>
           <span className="history-session-stats">
             {w.durationRecorded !== false && (

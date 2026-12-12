@@ -64,6 +64,7 @@ export const setSchema = z.object({
   rpe: z.number().min(1).max(10).nullable().default(null),
   kind: z.enum(["normal", "warmup", "drop", "failure"]),
   done: z.boolean(),
+  recordedAt: z.number().int().nonnegative().optional(),
   duration: z.number().min(0).max(86400).optional(),
   distance: z.number().min(0).max(1000).optional(),
   entered: z
@@ -76,6 +77,7 @@ export const setSchema = z.object({
 });
 export const routineExerciseSchema = z
   .object({
+    priority: z.enum(["essential", "optional"]).optional(),
     exerciseId: id,
     supersetId: id.optional(),
     sets: z.number().int().min(1).max(12),
@@ -202,6 +204,7 @@ export const routineSchema = z.object({
 });
 export const sessionTargetSchema = z
   .object({
+    priority: z.enum(["essential", "optional"]).optional(),
     sets: z.number().int().min(1).max(20),
     repMin: z.number().int().min(1).max(100),
     repMax: z.number().int().min(1).max(100),
@@ -233,6 +236,8 @@ export const planningSchema = z
   .object({
     restDays: z.array(z.number().int().min(0).max(6)).max(7),
     carryForward: z.boolean(),
+    rotationStartRoutineId: id.nullable().optional(),
+    restartAfterBreak: z.boolean().optional(),
     startsOn: planDate,
     exceptions: z
       .array(
@@ -276,6 +281,7 @@ export const injurySchema = z.object({
   notes: z.string().max(1000),
   cutShort: z.boolean(),
   excludeFromPerformance: z.boolean(),
+  recoveredOn: z.iso.date().nullable().optional(),
 });
 export const workoutSchema = z.object({
   separateSession: z.boolean().optional(),
@@ -325,6 +331,7 @@ export const draftSchema = z.object({
     .optional(),
   unit: weightUnitSchema.optional(),
   plannedSessionId: planId.optional(),
+  autoRest: z.boolean().optional(),
   restEndsAt: z.number().min(0).max(1e15).optional(),
   pausedRest: z.number().min(0).max(3600).optional(),
   dismissedSuggestions: z.array(id).max(500).optional(),

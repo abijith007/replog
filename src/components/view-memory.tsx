@@ -10,6 +10,7 @@ import {
 } from "react";
 
 const Account = createContext("guest");
+export const useViewAccount = () => useContext(Account);
 export function ViewMemoryProvider({
   accountId,
   children,

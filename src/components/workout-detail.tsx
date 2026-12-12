@@ -5,6 +5,7 @@ import { exerciseLoadLabel, exerciseLoadConvention } from "@/lib/exercise-load";
 import { useState } from "react";
 import {
   Copy,
+  ChevronDown,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -21,20 +22,22 @@ import {
 import { volume } from "@/lib/training";
 import { Modal, num } from "./ui";
 import UnitSwitch from "./unit-switch";
+import CompareWorkouts from "./compare-workouts";
 
 // Consecutive identical entries share a row, while their original set numbers remain visible.
 function setGroups(sets: SetEntry[]) {
-  const groups: { set: SetEntry; first: number; count: number }[] = [];
+  const groups: { entries: SetEntry[]; first: number }[] = [];
   for (const [index, set] of sets.filter((s) => s.done).entries()) {
     const last = groups.at(-1);
     if (
       last &&
       ["weight", "reps", "kind", "duration", "distance"].every(
-        (key) => last.set[key as keyof SetEntry] === set[key as keyof SetEntry],
+        (key) =>
+          last.entries[0][key as keyof SetEntry] === set[key as keyof SetEntry],
       )
     )
-      last.count++;
-    else groups.push({ set, first: index + 1, count: 1 });
+      last.entries.push(set);
+    else groups.push({ entries: [set], first: index + 1 });
   }
   return groups;
 }
@@ -53,14 +56,15 @@ export default function WorkoutDetail({
   w: Workout;
   state: AppState;
   exercises: Exercise[];
-  onClose: () => void;
+  onClose?: () => void;
   onDelete: () => void;
   onCopy: () => void;
   onRoutine: () => void;
-  onEdit: () => void;
+  onEdit: (setId?: string) => void;
   onShare: () => void;
 }) {
   const [displayUnit, setDisplayUnit] = useState(getReportUnit(s.settings));
+  const [comparing, setComparing] = useState(false);
   const strength = w.exercises.some((e) => e.tracking !== "cardio");
   const workingSets = w.exercises
     .filter((e) => e.tracking !== "cardio")
@@ -72,19 +76,13 @@ export default function WorkoutDetail({
       .flatMap((e) => e.sets)
       .filter((set) => set.done)
       .reduce((sum, set) => sum + (set.duration ?? 0), 0) / 60;
-  return (
-    <Modal
-      title={w.name}
-      subtitle={new Date(w.startedAt).toLocaleDateString(undefined, {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      })}
-      onClose={onClose}
-      wide
-      className="saved-workout-modal"
-    >
+  const date = new Date(w.startedAt).toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+  const content = (
       <div className="workout-detail">
         <div className="saved-workout-toolbar">
           {strength ? (
@@ -97,7 +95,7 @@ export default function WorkoutDetail({
             <span className="saved-workout-type">Cardio session</span>
           )}
           <div className="saved-workout-actions">
-            <button className="btn primary" onClick={onEdit}>
+            <button className="btn primary" onClick={() => onEdit()}>
               <Pencil size={15} />
               Edit workout
             </button>
@@ -159,6 +157,24 @@ export default function WorkoutDetail({
             </span>
           </div>
         </div>
+        <details
+          className="saved-workout-compare"
+          onToggle={(event) => setComparing(event.currentTarget.open)}
+        >
+          <summary>
+            Compare sessions <ChevronDown size={15} />
+          </summary>
+          {comparing && (
+            <CompareWorkouts
+              key={w.id}
+              workout={w}
+              history={s.workouts}
+              exercises={exercises}
+              unit={displayUnit}
+              distanceUnit={s.settings.distanceUnit ?? "km"}
+            />
+          )}
+        </details>
         {(w.programContext || w.gymId || w.notes) && (
           <div className="saved-workout-notes">
             {w.programContext && (
@@ -179,17 +195,19 @@ export default function WorkoutDetail({
         <div className="saved-exercise-grid">
           {w.exercises.map((e, index) => {
             const groups = setGroups(e.sets);
-            const count = groups.reduce((sum, group) => sum + group.count, 0);
+            const count = groups.reduce(
+              (sum, group) => sum + group.entries.length,
+              0,
+            );
+            const exercise = exercises.find((x) => x.id === e.exerciseId);
+            const name = exercise?.name ?? "Saved exercise";
             return (
               <article
                 className="saved-exercise-card"
                 key={`${e.exerciseId}-${index}`}
               >
                 <header>
-                  <h3>
-                    {exercises.find((x) => x.id === e.exerciseId)?.name ??
-                      "Saved exercise"}
-                  </h3>
+                  <h3>{name}</h3>
                   <span className="saved-set-count">
                     {count}{" "}
                     {e.tracking === "cardio"
@@ -203,11 +221,7 @@ export default function WorkoutDetail({
                 </header>
                 {e.tracking !== "cardio" && !isTimedHold(e) && (
                   <small className="saved-load-convention">
-                    {
-                      exerciseLoadConvention(
-                        exercises.find((x) => x.id === e.exerciseId),
-                      )?.short
-                    }
+                    {exerciseLoadConvention(exercise)?.short}
                   </small>
                 )}
                 {e.supersetId &&
@@ -216,37 +230,75 @@ export default function WorkoutDetail({
                     <span className="superset-badge">Superset</span>
                   )}
                 <ul className="saved-set-list">
-                  {groups.map(({ set, first, count: repeated }) => (
-                    <li key={set.id}>
-                      <span className="saved-set-number">
-                        {repeated > 1
-                          ? `Sets ${first}–${first + repeated - 1}`
-                          : `Set ${first}`}
-                      </span>
-                      <div className="saved-set-values">
-                        <strong>
-                          {isTimedHold(e)
-                            ? `${num(set.duration ?? 0)} sec hold`
-                            : e.tracking === "cardio"
-                              ? `${num((set.duration ?? 0) / 60, 2)} min${set.distance ? ` · ${num(toDisplayDistance(set.distance, s.settings.distanceUnit ?? "km"), 2)} ${s.settings.distanceUnit ?? "km"}` : ""}`
-                              : `${exerciseLoadLabel(
-                                  set.weight,
-                                  displayUnit,
-                                  exercises.find((x) => x.id === e.exerciseId),
-                                )} × ${set.reps}`}
-                        </strong>
-                        {set.kind !== "normal" && (
-                          <small>
-                            {set.kind === "warmup"
-                              ? "Warm-up"
-                              : set.kind === "drop"
-                                ? "Drop set"
-                                : "To failure"}
-                          </small>
+                  {groups.map(({ entries, first }) => {
+                    const set = entries[0];
+                    const label =
+                      entries.length > 1
+                        ? `Sets ${first}–${first + entries.length - 1}`
+                        : `Set ${first}`;
+                    const row = (
+                      <>
+                        <span className="saved-set-number">{label}</span>
+                        <span className="saved-set-values">
+                          <strong>
+                            {isTimedHold(e)
+                              ? `${num(set.duration ?? 0)} sec hold`
+                              : e.tracking === "cardio"
+                                ? `${num((set.duration ?? 0) / 60, 2)} min${set.distance ? ` · ${num(toDisplayDistance(set.distance, s.settings.distanceUnit ?? "km"), 2)} ${s.settings.distanceUnit ?? "km"}` : ""}`
+                                : `${exerciseLoadLabel(
+                                    set.weight,
+                                    displayUnit,
+                                    exercise,
+                                  )} × ${set.reps}`}
+                          </strong>
+                          {set.kind !== "normal" && (
+                            <small>
+                              {set.kind === "warmup"
+                                ? "Warm-up"
+                                : set.kind === "drop"
+                                  ? "Drop set"
+                                  : "To failure"}
+                            </small>
+                          )}
+                        </span>
+                      </>
+                    );
+                    return (
+                      <li key={set.id}>
+                        {entries.length === 1 ? (
+                          <button
+                            className="saved-set-action"
+                            onClick={() => onEdit(set.id)}
+                            title={`Edit ${name} set ${first}`}
+                          >
+                            {row} <Pencil size={13} aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <details>
+                            <summary
+                              className="saved-set-action"
+                              title={`Choose ${name} ${label.toLowerCase()} to edit`}
+                            >
+                              {row} <ChevronDown size={14} aria-hidden="true" />
+                            </summary>
+                            <div className="saved-set-choices">
+                              {entries.map((entry, index) => (
+                                <button
+                                  key={entry.id}
+                                  className="text-btn"
+                                  onClick={() => onEdit(entry.id)}
+                                  aria-label={`Edit ${name} set ${first + index}`}
+                                >
+                                  Set {first + index}{" "}
+                                  <Pencil size={12} aria-hidden="true" />
+                                </button>
+                              ))}
+                            </div>
+                          </details>
                         )}
-                      </div>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
                 {e.notes && <p className="saved-exercise-note">{e.notes}</p>}
               </article>
@@ -254,6 +306,18 @@ export default function WorkoutDetail({
           })}
         </div>
       </div>
+  );
+  return onClose ? (
+    <Modal title={w.name} subtitle={date} onClose={onClose} wide className="saved-workout-modal">
+      {content}
     </Modal>
+  ) : (
+    <section className="card history-detail-panel" aria-label="Selected workout">
+      <header className="history-detail-heading">
+        <h2>{w.name}</h2>
+        <time dateTime={w.startedAt}>{date}</time>
+      </header>
+      {content}
+    </section>
   );
 }

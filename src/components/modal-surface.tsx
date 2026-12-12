@@ -14,6 +14,7 @@ export default function ModalSurface({
   footer,
   canClose = true,
   closeLabel = "Close dialog",
+  focusableBody = false,
 }: {
   title: ReactNode;
   subtitle?: string;
@@ -24,6 +25,7 @@ export default function ModalSurface({
   footer?: ReactNode;
   canClose?: boolean;
   closeLabel?: string;
+  focusableBody?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -86,7 +88,7 @@ export default function ModalSurface({
           <X size={20} />
         </button>
       </div>
-      <div className="modal-body">{children}</div>
+      <div className="modal-body" tabIndex={focusableBody ? 0 : undefined}>{children}</div>
       {footer && <div className="modal-footer">{footer}</div>}
     </dialog>
   );

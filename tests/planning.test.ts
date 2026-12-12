@@ -13,6 +13,39 @@ function complete(s:AppState,routineId:string,date:string,plannedSessionId?:stri
 }
 const occurrence=(s:AppState,routineId:string,date:string,at=now())=>buildPlan(s,undefined,at).sessions.find(p=>p.id===sessionId(routineId,date))!;
 describe('flexible training calendar',()=>{
+ it("retains the next routine after three full days and restarts after four", () => {
+   const s = state();
+   s.planning!.rotationStartRoutineId = "upper-a";
+   s.planning!.restartAfterBreak = true;
+   const completed = complete(s, "lower-a", "2026-10-19", "lower-a@2026-10-19");
+   expect(nextPlannedSession(s, now("2026-10-23"))?.routineId).toBe("upper-b");
+   expect(nextPlannedSession(s, now("2026-10-24"))).toMatchObject({
+     routineId: "upper-a",
+     date: "2026-10-24",
+   });
+   expect(buildPlan(s, undefined, now("2026-10-24")).sessions.find(
+     (session) => session.id === completed.plannedSessionId,
+   )).toMatchObject({ status: "completed", date: "2026-10-19", workout: completed });
+
+   const push = nextPlannedSession(s, now("2026-10-24"))!;
+   complete(s, push.routineId, "2026-10-24", push.id);
+   expect(nextPlannedSession(s, now("2026-10-24"))).toMatchObject({
+     routineId: "lower-a",
+     date: "2026-10-25",
+   });
+ });
+ it("keeps a rotating split in order through rest days and extra workouts", () => {
+   const s = state();
+   const ids = ["Push","Pull","Legs","Upper","Lower"];
+   s.routines = ids.map((name,i)=>({...s.routines[i%4], id:name, name, days:[[0,2,3,5,6][i]]}));
+   complete(s,"Push","2026-10-19");
+   complete(s,"Upper","2026-10-20");
+   expect(nextPlannedSession(s,now("2026-10-28"))?.routineId).toBe("Pull");
+   complete(s,"Pull","2026-10-28");
+   expect(nextPlannedSession(s,now("2026-10-29"))?.routineId).toBe("Legs");
+   s.planning!.rotationStartRoutineId = null;
+   expect(planningFor(s).rotationStartRoutineId).toBeNull();
+ });
  it('keeps Monday and Thursday clear of automatic training',()=>{const s=state();const p=buildPlan(s,undefined,now());expect(p.sessions.filter(x=>x.status==='planned').every(x=>![1,4].includes(new Date(x.date!+'T12:00:00').getDay()))).toBe(true);});
  it('moves a missed workout to today, with the remaining sequence following it',()=>{const s=state();expect(occurrence(s,'upper-a','2026-10-20').date).toBe('2026-10-21');expect(occurrence(s,'lower-a','2026-10-21').date).toBe('2026-10-23');expect(occurrence(s,'upper-b','2026-10-23').date).toBe('2026-10-24');expect(occurrence(s,'lower-b','2026-10-24').date).toBe('2026-10-25');});
  it('skips a rest day while catching up',()=>{const s=state();complete(s,'upper-a','2026-10-20');expect(occurrence(s,'lower-a','2026-10-21',now('2026-10-22')).date).toBe('2026-10-23');});

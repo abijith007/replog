@@ -17,11 +17,15 @@ type Item = {
 export default function HomeSections({
   items,
   compact = false,
+  featured,
   desktopSupplement,
+  beforeCustomize,
 }: {
   items: Item[];
   compact?: boolean;
+  featured?: ReactNode;
   desktopSupplement?: ReactNode;
+  beforeCustomize?: ReactNode;
 }) {
   const [preferences, setPreferences] = useViewState<{
     order: string[];
@@ -46,27 +50,11 @@ export default function HomeSections({
     [next[index], next[destination]] = [next[destination], next[index]];
     setPreferences((current) => ({ ...current, order: next }));
   };
-  const renderItem = (id: string, index: number) => {
-    const item = items.find((item) => item.id === id)!;
-    const paired =
-      compact &&
-      !collapsed(item) &&
-      ["muscles", "recent"].includes(id) &&
-      [order[index - 1], order[index + 1]].some((neighbor) => {
-        const other = items.find((candidate) => candidate.id === neighbor);
-        return (
-          other &&
-          !collapsed(other) &&
-          ["muscles", "recent"].includes(other.id)
-        );
-      });
+  const orderedItems = order.map((id) => items.find((item) => item.id === id)!);
+  const renderItem = (item: Item) => {
+    const { id } = item;
     return (
-      <div
-        key={id}
-        data-home-section={id}
-        data-home-paired={paired || undefined}
-        hidden={compact && collapsed(item)}
-      >
+      <div key={id} data-home-section={id}>
         {collapsed(item) ? (
           <button
             className="home-section-collapsed"
@@ -77,26 +65,43 @@ export default function HomeSections({
             <ChevronDown size={17} />
           </button>
         ) : (
-          item.content
+          <>
+            {item.content}
+            {item.collapsed && (
+              <button
+                className="text-btn home-section-hide"
+                onClick={() => toggle(item)}
+                title={`Collapse ${item.title}`}
+              >
+                Show less
+              </button>
+            )}
+          </>
         )}
       </div>
     );
   };
-  const splitDefault = compact && Boolean(desktopSupplement) && !preferences.order.length;
-  const weeklyPanels = new Set(["calendar", "recent"]);
+  const splitDefault = compact && Boolean(featured) && !preferences.order.length;
+  const weeklyPanels = new Set(["calendar","insight"]);
   const sectionList = (
-    <div className="home-section-list" data-default-order={splitDefault}>
+    <div className="home-section-list" data-default-order={Boolean(splitDefault)}>
       {splitDefault ? (
         <>
           <div className="home-section-column">
-            {order.map((id, index) => !weeklyPanels.has(id) && renderItem(id, index))}
-            {desktopSupplement}
+            {featured}
+            {orderedItems.filter((item) => !weeklyPanels.has(item.id)).map(renderItem)}
           </div>
           <div className="home-section-column">
-            {order.map((id, index) => weeklyPanels.has(id) && renderItem(id, index))}
+            {orderedItems.filter((item) => weeklyPanels.has(item.id)).map(renderItem)}
+            {desktopSupplement}
           </div>
         </>
-      ) : order.map(renderItem)}
+      ) : (
+        <>
+          {featured}
+          {orderedItems.map(renderItem)}
+        </>
+      )}
     </div>
   );
   return (
@@ -105,6 +110,7 @@ export default function HomeSections({
       aria-label="Your Home sections"
     >
       {compact && sectionList}
+      {beforeCustomize}
       <div className="home-layout-heading">
         <span>Your space</span>
         <button

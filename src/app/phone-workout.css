@@ -50,7 +50,7 @@
   cursor: pointer;
   min-height: 44px;
 }
-.exercise-accordion-toggle[aria-expanded="true"] svg {
+.exercise-accordion-toggle[aria-expanded="true"] > svg {
   transform: rotate(180deg);
 }
 .workout-exercise [hidden] {

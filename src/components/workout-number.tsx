@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import NumberField from "./number-field";
-import { weightPickerChoices } from "@/lib/workout-pickers";
+import { repPickerChoices, weightPickerChoices } from "@/lib/workout-pickers";
+import { focusNextWorkoutInput } from "./workout-input-navigation";
 
 export default function WorkoutNumber({
   label,
@@ -13,9 +14,17 @@ export default function WorkoutNumber({
   unit,
   history,
   anchorWeight,
+  anchorReps,
+  recordedAnchor = false,
   increment,
   bodyweight = false,
+  compact = false,
+  direct = false,
+  liveRepPicker = false,
   onChange,
+  onEditingChange,
+  last = false,
+  required = false,
 }: {
   label: string;
   kind: "weight" | "reps";
@@ -25,9 +34,17 @@ export default function WorkoutNumber({
   unit?: string;
   history?: number[];
   anchorWeight?: number;
+  anchorReps?: number;
+  recordedAnchor?: boolean;
   increment?: number;
   bodyweight?: boolean;
+  compact?: boolean;
+  direct?: boolean;
+  liveRepPicker?: boolean;
   onChange: (value: number | null) => void;
+  onEditingChange?: (editing: boolean) => void;
+  last?: boolean;
+  required?: boolean;
 }) {
   const [typing, setTyping] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -37,8 +54,9 @@ export default function WorkoutNumber({
     if (value !== null) lastLoad.current = value;
     else if (suggestion > 0) lastLoad.current = suggestion;
   }, [value, suggestion]);
-  const choices =
-    kind === "weight"
+  const choices = direct
+    ? []
+    : kind === "weight"
       ? weightPickerChoices({
           value,
           suggestion: suggestion || lastLoad.current,
@@ -49,30 +67,51 @@ export default function WorkoutNumber({
           anchorWeight,
           increment,
         })
-      : [
-          ...new Set(
-            [
-              ...Array.from({ length: 30 }, (_, i) => i + 1),
-              suggestion,
-              ...(value === null ? [] : [value]),
-            ]
-              .filter((n) => n >= (kind === "reps" ? 1 : 0) && n <= max)
-              .map((n) => Number(n.toFixed(2))),
-          ),
-        ].sort((a, b) => a - b);
+      : repPickerChoices({
+          value,
+          suggestion,
+          anchorReps,
+          expanded,
+          max,
+          nearbyRadius: liveRepPicker ? 3 : undefined,
+        });
+  const anchor = kind === "weight" ? anchorWeight : anchorReps;
+  const firstChoice =
+    recordedAnchor && !expanded && anchor !== undefined
+      ? Number(anchor.toFixed(2))
+      : undefined;
+  const orderedChoices =
+    bodyweight && kind === "weight" && !choices.includes(0)
+      ? [0, ...choices]
+      : choices;
+  const showRange = kind === "weight" || anchorReps !== undefined;
   return (
-    <div ref={root} className={"workout-number " + (typing ? "typing" : "")}>
+    <div
+      ref={root}
+      data-kind={kind}
+      className={[
+        "workout-number",
+        liveRepPicker && "live-rep-picker",
+        typing && "typing",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <NumberField
+        required={required}
         aria-label={label}
+        tabIndex={liveRepPicker && !typing ? -1 : undefined}
         value={value}
         placeholder={
-          kind === "reps"
-            ? "Reps"
-            : bodyweight && suggestion === 0
-              ? "Bodyweight"
-              : suggestion > 0
-                ? String(Number(suggestion.toFixed(2)))
-                : "Weight"
+          direct || (compact && !typing)
+            ? "—"
+            : kind === "reps"
+              ? "Reps"
+              : bodyweight && suggestion === 0
+                ? "Bodyweight"
+                : suggestion > 0
+                  ? String(Number(suggestion.toFixed(2)))
+                  : "Weight"
         }
         inputMode={kind === "reps" ? "numeric" : "decimal"}
         min={kind === "reps" ? 1 : 0}
@@ -80,9 +119,24 @@ export default function WorkoutNumber({
         step={kind === "reps" ? 1 : "any"}
         decimals={kind === "reps" ? 0 : 2}
         onValueChange={onChange}
-        onBlur={() => setTyping(false)}
+        enterKeyHint={kind === "weight" || !last ? "next" : "done"}
+        onFocus={(event) => {
+          if (direct) event.currentTarget.select();
+          setTyping(true);
+          onEditingChange?.(true);
+        }}
+        onBlur={() => {
+          setTyping(false);
+          onEditingChange?.(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            focusNextWorkoutInput(event.currentTarget);
+          }
+        }}
       />
-      {!typing && (
+      {!direct && !typing && (
         <>
           <ChevronDown size={13} aria-hidden="true" />
           <select
@@ -101,26 +155,27 @@ export default function WorkoutNumber({
                 setExpanded((previous) => !previous);
                 event.currentTarget.blur();
               } else {
+                if (recordedAnchor) setExpanded(false);
                 onChange(selected === "" ? null : Number(selected));
-                event.currentTarget.blur();
+                if (liveRepPicker) setExpanded(false);
+                else event.currentTarget.blur();
               }
             }}
           >
             <option value="">
-              {kind === "weight"
-                ? `${bodyweight ? "Added weight" : "Weight"} (${unit === "lb" ? "lbs" : "kg"})`
-                : "Reps"}
+              {compact
+                ? "—"
+                : kind === "weight"
+                  ? `${bodyweight ? "Added weight" : "Weight"} (${unit === "lb" ? "lbs" : "kg"})`
+                  : "Reps"}
             </option>
-            <option value="custom">Type a custom value…</option>
-            {kind === "weight" && (
-              <option value="range">
-                {expanded
-                  ? "Show nearby weights…"
-                  : increment
-                    ? "Show wider range…"
-                    : "Show full range…"}
-              </option>
-            )}
+            {firstChoice !== undefined &&
+              orderedChoices.includes(firstChoice) && (
+                <option value={firstChoice}>
+                  {bodyweight && firstChoice === 0 ? "BW" : firstChoice} · Last
+                  logged
+                </option>
+              )}
             <optgroup
               label={
                 kind === "weight"
@@ -131,22 +186,47 @@ export default function WorkoutNumber({
                       : history?.length
                         ? "Your recent range & nearby"
                         : "Nearby weights"
-                  : "Reps"
+                  : !expanded && anchorReps !== undefined
+                    ? "Nearby reps"
+                    : "Reps"
               }
             >
-              {(bodyweight
-                ? [...new Set([0, ...choices])].sort((a, b) => a - b)
-                : choices
-              ).map((n) => (
-                <option key={n} value={n}>
-                  {bodyweight
-                    ? n === 0
-                      ? "Bodyweight only"
-                      : `+${n} ${unit === "lb" ? "lbs" : "kg"} added`
-                    : `${n}${kind === "weight" ? ` ${unit === "lb" ? "lbs" : "kg"}` : " reps"}`}
-                </option>
-              ))}
+              {orderedChoices
+                .filter((n) => n !== firstChoice)
+                .map((n) => (
+                  <option key={n} value={n}>
+                    {compact
+                      ? bodyweight && kind === "weight"
+                        ? n === 0
+                          ? "BW"
+                          : `+${n}`
+                        : n
+                      : bodyweight
+                        ? n === 0
+                          ? "Bodyweight only"
+                          : `+${n} ${unit === "lb" ? "lbs" : "kg"} added`
+                        : `${n}${kind === "weight" ? ` ${unit === "lb" ? "lbs" : "kg"}` : " reps"}`}
+                  </option>
+                ))}
             </optgroup>
+            <option value="custom">
+              {liveRepPicker ? "Type reps…" : "Type a custom value…"}
+            </option>
+            {showRange && (
+              <option value="range">
+                {kind === "reps"
+                  ? expanded
+                    ? "Show nearby reps…"
+                    : liveRepPicker
+                      ? "More reps…"
+                      : "Show more reps…"
+                  : expanded
+                    ? "Show nearby weights…"
+                    : increment
+                      ? "Show wider range…"
+                      : "Show full range…"}
+              </option>
+            )}
           </select>
         </>
       )}

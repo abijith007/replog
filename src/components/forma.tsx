@@ -8,6 +8,7 @@ import {
 import { shortWorkout } from "@/lib/short-workout";
 import RoutineHistory from "./routine-history";
 import ShortWorkout from "./short-workout";
+import FinishRecap from "./finish-recap";
 import { serverFetch } from "@/lib/network";
 import {
   mergeTrainingStates,
@@ -15,6 +16,11 @@ import {
   type SyncChoices,
 } from "@/lib/sync-merge";
 import { pendingSyncSummary } from "@/lib/sync-summary";
+import {
+  matchesExercise,
+  exerciseSearchRank,
+  exerciseSearchMatch,
+} from "@/lib/exercise-search";
 import SyncDetails from "./sync-details";
 import {
   changeWorkoutDraft,
@@ -134,6 +140,7 @@ import HistoryImport from "./history-import";
 import { applyHistoryImport } from "@/lib/history-import";
 import { Mark, Modal, num } from "./ui";
 import WorkoutEdit from "./workout-edit";
+import { useIOSLiveActivity } from "./ios-live-activity";
 import WorkoutShareCard from "./workout-share-card";
 import ProgramBuilder from "./program-builder";
 import BodyProgress from "./body-progress";
@@ -245,7 +252,6 @@ export default function Forma() {
     setLastSyncedAt(syncedAt.current);
   }, []);
   useTheme(state?.settings.theme, !!state);
-  const [historyCalendar, setHistoryCalendar] = useState(false);
   const current = useRef<AppState | null>(null),
     version = useRef(0),
     dirty = useRef(false),
@@ -974,13 +980,36 @@ export default function Forma() {
         behavior: "instant",
       });
   }, [page, user?.id, loading]);
-  const nav = (id: string, preserveToast = false) => {
+  const [progressStart, setProgressStart] = useState<"overview" | "strength">(
+    "overview",
+  );
+  const [correctionSet, setCorrectionSet] = useState<string>();
+  const [revealAccount, setRevealAccount] = useState(false);
+  const nav = (
+    id: string,
+    preserveToast = false,
+    progressTab: "overview" | "strength" = "strength",
+  ) => {
     scrollPositions.current[page] = window.scrollY;
+    setCorrectionSet(undefined);
+    setRevealAccount(false);
     if (!preserveToast) setToast("");
+    if (id === "progress" && page !== "progress") setProgressStart(progressTab);
     setPage(id);
     setMenu(false);
   };
   const exercises = [...EXERCISES, ...(state?.customExercises ?? [])];
+  const [activityExercise, setActivityExercise] = useState<{
+    workoutId: string;
+    exerciseId?: string;
+  } | null>(null);
+  useIOSLiveActivity(
+    !loading && (!user || !!state),
+    user ? state?.draft : null,
+    exercises,
+    activityExercise,
+    () => nav("workout"),
+  );
   function start(
     id?: string,
     plannedSessionId?: string,
@@ -1260,11 +1289,27 @@ export default function Forma() {
   const detail = (w: Workout) => setPopup({ type: "detail", workout: w });
   const confirm = (title: string, text: string, action: () => void) =>
     setPopup({ type: "confirm", title, text, action, danger: true });
+  const workoutSaveText =
+    sync === "saved"
+      ? "Saved"
+      : sync === "local"
+        ? "Saved on device"
+        : sync === "error"
+          ? "Not synced · check save status"
+          : "Saving…";
+  const workspaceSyncText =
+    sync === "saved"
+      ? "Synced"
+      : sync === "local"
+        ? "Saved on device"
+        : sync === "error"
+          ? "Changes not saved"
+          : "Saving changes…";
   const workoutSaveStatus = (
     <button
       type="button"
       className={"workout-save-status " + sync}
-      aria-label="Workout autosave — sync details"
+      aria-label={`${workoutSaveText} — workout autosave and sync details`}
       onClick={() => setSyncDetails(true)}
     >
       {sync === "saved" ? (
@@ -1274,14 +1319,119 @@ export default function Forma() {
       ) : (
         <CloudOff size={14} />
       )}
-      {sync === "saved"
-        ? "Saved"
-        : sync === "local"
-          ? "Saved on device"
-          : sync === "error"
-            ? "Not synced · check save status"
-            : "Saving…"}
+      {workoutSaveText}
     </button>
+  );
+  const renderWorkoutDetail = (
+    workout: Workout,
+    onClose?: () => void,
+  ) => (
+    <WorkoutDetail
+      key={workout.id}
+      w={workout}
+      state={state}
+      exercises={exercises}
+      onClose={onClose}
+      onEdit={(setId) => {
+        const id = workout.id;
+        if (state.historyEdit && state.historyEdit.workoutId !== id)
+          notify(
+            "Continuing your saved workout edit. Save or discard it before editing another session.",
+          );
+        else if (!state.historyEdit)
+          update((s) => ({
+            ...s,
+            historyEdit: {
+              workoutId: id,
+              draft: editWorkoutDraft(workout),
+            },
+          }));
+        setPopup(null);
+        nav("edit-workout");
+        if (!state.historyEdit || state.historyEdit.workoutId === id)
+          setCorrectionSet(setId);
+      }}
+      onShare={() => setPopup({ type: "workout-card", workout })}
+      onDelete={() => {
+        const id = workout.id;
+        confirm(
+          "Delete this workout?",
+          "This session will move to Recently deleted. You can restore it from History.",
+          () => {
+            update((s) => trashWorkout(s, id));
+            notify("Workout deleted.");
+          },
+        );
+      }}
+      onCopy={() => {
+        if (state.draft) {
+          start();
+          return;
+        }
+        update((s) => ({
+          ...s,
+          draft: {
+            id: uid(),
+            name: workout.name,
+            routineId: workout.routineId,
+            unit: workout.unit ?? s.settings.unit,
+            startedAt: new Date().toISOString(),
+            notes: "",
+            exercises: workout.exercises.map((e) => ({
+              ...e,
+              sets: e.sets.map((x) => ({
+                ...x,
+                id: uid(),
+                done: false,
+                rpe: null,
+                entered: undefined,
+              })),
+            })),
+          },
+        }));
+        setPopup(null);
+        nav("workout");
+      }}
+      onRoutine={() => {
+        setPopup({
+          type: "routine",
+          routine: {
+            id: uid(),
+            name: workout.name,
+            description: "Built from a session in your training story.",
+            color: "#f4dacb",
+            days: [],
+            exercises: workout.exercises.map((e) => {
+              const sets = e.sets.filter((x) => x.kind !== "warmup");
+              return {
+                exerciseId: e.exerciseId,
+                sets: Math.min(12, Math.max(1, sets.length)),
+                repMin: Math.min(
+                  ...(sets.length ? sets : e.sets).map((x) => x.reps),
+                  100,
+                ),
+                repMax: Math.min(
+                  100,
+                  Math.max(...e.sets.map((x) => x.reps)),
+                ),
+                rest: state.settings.defaultRest,
+                notes: e.notes,
+                ...(e.supersetId ? { supersetId: e.supersetId } : {}),
+                ...(e.tracking === "cardio"
+                  ? {
+                      repMin: 1,
+                      repMax: 1,
+                      rest: 0,
+                      duration:
+                        e.target?.duration ?? e.sets[0]?.duration ?? 1200,
+                    }
+                  : {}),
+              };
+            }),
+          },
+        });
+      }}
+    />
   );
   return (
     <ViewMemoryProvider
@@ -1386,10 +1536,21 @@ export default function Forma() {
             <WorkspaceBreadcrumb page={page} onNavigate={nav} />
           </div>
           <div className="topbar-right">
+            {state.draft && !["overview", "routines", "workout", "edit-workout", "manual-workout"].includes(page) && (
+              <button
+                type="button"
+                className="workspace-resume"
+                onClick={() => nav("workout")}
+                aria-label={`Resume ${state.draft.name}`}
+              >
+                <Play size={14} aria-hidden="true" />
+                <span>Resume</span>
+              </button>
+            )}
             <button
               type="button"
               className={"sync-status " + sync}
-              aria-label="Sync details"
+              aria-label={isMobile ? "Sync details" : `${workspaceSyncText} · Sync details`}
               title="Sync details"
               onClick={() => setSyncDetails(true)}
             >
@@ -1400,15 +1561,7 @@ export default function Forma() {
               ) : (
                 <LoaderCircle size={15} className="spin" />
               )}
-              <span>
-                {sync === "saved"
-                  ? "Synced"
-                  : sync === "local"
-                    ? "Saved on device"
-                    : sync === "error"
-                      ? "Changes not saved"
-                      : "Saving changes…"}
-              </span>
+              <span>{workspaceSyncText}</span>
             </button>
             <div className="workspace-search">
               {" "}
@@ -1574,35 +1727,6 @@ export default function Forma() {
               )}
             </div>
           )}
-          {state.draft && ["history", "settings"].includes(page) && (
-            <button className="resume-banner" onClick={() => nav("workout")}>
-              <span className="live-dot" />
-              <strong>{state.draft.name}</strong>
-              <span>Workout in progress</span>
-              <b>
-                Pick up where you left off
-                <ArrowRight size={16} />
-              </b>
-            </button>
-          )}
-          {state.manualDraft && ["history", "settings"].includes(page) && (
-            <button
-              className="manual-entry-banner"
-              onClick={() => logWorkout()}
-            >
-              <NotebookPen size={17} />
-              <span>
-                <strong>{state.manualDraft.name}</strong>
-                <small>
-                  Unfinished workout entry · {state.manualDraft.performedOn}
-                </small>
-              </span>
-              <b>
-                Continue entry
-                <ArrowRight size={15} />
-              </b>
-            </button>
-          )}
           {["overview", "history", "progress"].includes(page) &&
             state.workouts.some((w) => w.sample) && (
               <div className="demo-banner">
@@ -1665,6 +1789,7 @@ export default function Forma() {
           )}
           {page === "overview" && (
             <Dashboard
+              onUpdate={update}
               user={user}
               state={state}
               exercises={exercises}
@@ -1677,6 +1802,7 @@ export default function Forma() {
               logWorkout={() => logWorkout()}
               onInsights={() => nav("progress")}
               onBodyweight={() => setPopup({ type: "measurement" })}
+              onStrength={() => nav("progress", false, "strength")}
               onSteps={(view) => setPopup({ type: "steps", view })}
             />
           )}
@@ -1694,6 +1820,8 @@ export default function Forma() {
               onEmpty={() => start()}
               onLog={() => logWorkout()}
               onExercises={() => nav("exercises")}
+              onPlan={() => setPopup({ type: "weekly-plan" })}
+              onPlanDay={(date) => setPopup({ type: "day", date })}
               edit={(routine) => setPopup({ type: "routine", routine })}
               onSplit={() => setPopup({ type: "split-setup" })}
               onPrograms={() => setPopup({ type: "programs" })}
@@ -1761,8 +1889,13 @@ export default function Forma() {
           )}
           {page === "exercises" && (
             <ExercisesView
-              pageSize={isMobile ? 6 : 12}
+              pageSize={12}
               exercises={exercises}
+              recentIds={recentExerciseIds(state.workouts)}
+              gymEquipment={
+                state.gyms?.find((gym) => gym.id === state.settings.activeGymId)?.equipment ??
+                state.settings.equipment
+              }
               detail={(exercise) => setPopup({ type: "exercise", exercise })}
               create={() => setPopup({ type: "custom" })}
             />
@@ -1770,12 +1903,10 @@ export default function Forma() {
           {page === "history" && (
             <HistoryView
               pageSize={isMobile ? 5 : 8}
-              showCalendar={historyCalendar}
-              onCalendarShown={() => setHistoryCalendar(false)}
-              user={user}
               exercises={exercises}
               state={state}
               detail={detail}
+              renderDetail={renderWorkoutDetail}
               start={() => start()}
               onLog={(date) => logWorkout(date)}
               onImport={() => setPopup({ type: "history-import" })}
@@ -1786,21 +1917,22 @@ export default function Forma() {
           )}
           {page === "profile" && (
             <ProfileView
+              onUpdate={update}
               user={user}
               state={state}
-              exercises={exercises}
-              nav={nav}
-              onDetails={detail}
-              onMeasurements={() => setPopup({ type: "body-progress" })}
-              onSteps={() => setPopup({ type: "steps", view: "trends" })}
-              onCalendar={() => {
-                setHistoryCalendar(true);
-                nav("history");
+              onSettings={() => nav("settings")}
+              onAccount={() => {
+                nav("settings");
+                setRevealAccount(true);
               }}
+              onMeasurements={() => setPopup({ type: "body-progress" })}
+              onWeight={() => setPopup({ type: "measurement" })}
             />
           )}
           {page === "progress" && (
             <ProgressView
+              initialTab={progressStart}
+              onWorkout={detail}
               onSteps={(view) => setPopup({ type: "steps", view })}
               state={state}
               exercises={exercises}
@@ -1817,6 +1949,7 @@ export default function Forma() {
           {page === "settings" && (
             <Settings
               user={user}
+              revealAccount={revealAccount}
               onProfile={(profile) => {
                 if (profile.id !== loadedUser.current) return;
                 const emailChanged = profile.email !== user.email;
@@ -1919,8 +2052,10 @@ export default function Forma() {
               );
               return workout ? (
                 <WorkoutEdit
+                  key={workout.id}
                   state={state}
                   workout={workout}
+                  initialSetId={correctionSet}
                   exercises={exercises}
                   onSave={(fn) => {
                     const before = current.current?.workouts.find(
@@ -1996,6 +2131,8 @@ export default function Forma() {
           {page === "workout" &&
             (state.draft ? (
               <WorkoutLogger
+                key={state.draft.id}
+                onActiveExercise={setActivityExercise}
                 saveStatus={workoutSaveStatus}
                 state={state}
                 exercises={exercises}
@@ -2066,7 +2203,7 @@ export default function Forma() {
               className={active ? "active" : ""}
               aria-current={active ? "page" : undefined}
               aria-describedby={hasDraft ? "mobile-workout-draft" : undefined}
-              onClick={() => nav(hasDraft ? "workout" : n.id)}
+              onClick={() => nav(n.id)}
             >
               <span>
                 {n.id === "profile" ? (
@@ -2083,7 +2220,7 @@ export default function Forma() {
       </nav>
       {state.draft && (
         <span id="mobile-workout-draft" hidden>
-          Resume your unfinished workout
+          Workout in progress
         </span>
       )}
       {popup?.type === "device-signout" && (
@@ -2384,7 +2521,15 @@ export default function Forma() {
           onClose={() => setPopup(null)}
           onApply={(minutes) => {
             update((s) =>
-              s.draft ? { ...s, draft: shortWorkout(s.draft, minutes) } : s,
+              s.draft
+                ? {
+                    ...s,
+                    draft: shortWorkout(s.draft, minutes, [
+                      ...EXERCISES,
+                      ...s.customExercises,
+                    ]),
+                  }
+                : s,
             );
             setPopup(null);
             notify("Short session ready. Saved routine kept complete.");
@@ -2393,6 +2538,7 @@ export default function Forma() {
       )}
       {popup?.type === "routine" && (
         <RoutineEditor
+          key={popup.routine?.id ?? "new"}
           recentIds={recentExerciseIds(state.workouts)}
           routine={popup.routine}
           exercises={exercises}
@@ -2441,121 +2587,14 @@ export default function Forma() {
           onClose={() => setPopup(null)}
         />
       )}
-      {popup?.type === "detail" && (
-        <WorkoutDetail
-          w={popup.workout}
-          state={state}
-          exercises={exercises}
-          onClose={() =>
-            setPopup(
-              popup.insightContext
-                ? { type: "insights", ...popup.insightContext }
-                : null,
-            )
-          }
-          onEdit={() => {
-            const id = popup.workout.id;
-            if (state.historyEdit && state.historyEdit.workoutId !== id)
-              notify(
-                "Continuing your saved workout edit. Save or discard it before editing another session.",
-              );
-            else if (!state.historyEdit)
-              update((s) => ({
-                ...s,
-                historyEdit: {
-                  workoutId: id,
-                  draft: editWorkoutDraft(popup.workout),
-                },
-              }));
-            setPopup(null);
-            nav("edit-workout");
-          }}
-          onShare={() =>
-            setPopup({ type: "workout-card", workout: popup.workout })
-          }
-          onDelete={() => {
-            const id = popup.workout.id;
-            confirm(
-              "Delete this workout?",
-              "This session will move to Recently deleted. You can restore it from History.",
-              () => {
-                update((s) => trashWorkout(s, id));
-                notify("Workout deleted.");
-              },
-            );
-          }}
-          onCopy={() => {
-            if (state.draft) {
-              start();
-              return;
-            }
-            const w = popup.workout;
-            update((s) => ({
-              ...s,
-              draft: {
-                id: uid(),
-                name: w.name,
-                routineId: w.routineId,
-                unit: w.unit ?? s.settings.unit,
-                startedAt: new Date().toISOString(),
-                notes: "",
-                exercises: w.exercises.map((e) => ({
-                  ...e,
-                  sets: e.sets.map((x) => ({
-                    ...x,
-                    id: uid(),
-                    done: false,
-                    rpe: null,
-                    entered: undefined,
-                  })),
-                })),
-              },
-            }));
-            setPopup(null);
-            nav("workout");
-          }}
-          onRoutine={() => {
-            const w = popup.workout;
-            setPopup({
-              type: "routine",
-              routine: {
-                id: uid(),
-                name: w.name,
-                description: "Built from a session in your training story.",
-                color: "#f4dacb",
-                days: [],
-                exercises: w.exercises.map((e) => {
-                  const sets = e.sets.filter((x) => x.kind !== "warmup");
-                  return {
-                    exerciseId: e.exerciseId,
-                    sets: Math.min(12, Math.max(1, sets.length)),
-                    repMin: Math.min(
-                      ...(sets.length ? sets : e.sets).map((x) => x.reps),
-                      100,
-                    ),
-                    repMax: Math.min(
-                      100,
-                      Math.max(...e.sets.map((x) => x.reps)),
-                    ),
-                    rest: state.settings.defaultRest,
-                    notes: e.notes,
-                    ...(e.supersetId ? { supersetId: e.supersetId } : {}),
-                    ...(e.tracking === "cardio"
-                      ? {
-                          repMin: 1,
-                          repMax: 1,
-                          rest: 0,
-                          duration:
-                            e.target?.duration ?? e.sets[0]?.duration ?? 1200,
-                        }
-                      : {}),
-                  };
-                }),
-              },
-            });
-          }}
-        />
-      )}
+      {popup?.type === "detail" &&
+        renderWorkoutDetail(popup.workout, () =>
+          setPopup(
+            popup.insightContext
+              ? { type: "insights", ...popup.insightContext }
+              : null,
+          ),
+        )}
       {popup?.type === "confirm" && (
         <Modal title={popup.title} onClose={() => setPopup(null)}>
           <p className="instruction-text">{popup.text}</p>
@@ -2642,99 +2681,68 @@ export default function Forma() {
         />
       )}
       {popup?.type === "summary" && (
-        <Modal title="Workout saved" onClose={() => setPopup(null)}>
-          <div className="finish-illustration">
-            <Check size={40} />
-          </div>
-          <h3 className="center">{popup.workout.name}</h3>
-          <div className="finish-stats">
-            {popup.workout.durationRecorded !== false && (
-              <div>
-                <strong>{Math.round(popup.workout.duration / 60)}</strong>
-                <span>MINUTES</span>
-              </div>
-            )}
-            <div>
-              <strong>
-                {
-                  popup.workout.exercises
-                    .flatMap((e) => e.sets)
-                    .filter((row) => row.done && row.kind !== "warmup").length
-                }
-              </strong>
-              <span>LOGGED ENTRIES</span>
-            </div>
-            <div>
-              <strong>
-                {num(
-                  popup.workout.exercises.every((e) => e.tracking === "cardio")
-                    ? popup.workout.exercises
-                        .flatMap((e) => e.sets)
-                        .reduce((n, row) => n + (row.duration ?? 0), 0) / 60
-                    : toDisplay(
-                        volume(popup.workout),
-                        getSessionUnit(popup.workout, state.settings),
-                      ),
-                )}
-              </strong>
-              <span>
-                {popup.workout.exercises.every((e) => e.tracking === "cardio")
-                  ? "CARDIO MINUTES"
-                  : `${unitLabel(getSessionUnit(popup.workout, state.settings)).toUpperCase()} VOLUME`}
-              </span>
-            </div>
-          </div>
-          <button className="btn primary full" onClick={() => setPopup(null)}>
-            Done
-            <ArrowRight size={17} />
-          </button>
-          <button
-            className="btn secondary full summary-another-workout"
-            onClick={() => start()}
-          >
-            <Plus size={17} />
-            {state.draft
-              ? "Resume workout in progress"
-              : "Start another workout"}
-          </button>
-          {popup.workout.routineId &&
-            state.routines.some((r) => r.id === popup.workout.routineId) && (
-              <div className="save-lineup-option">
-                <p>
-                  Want this exercise lineup next time? Review it before updating
-                  your routine.
-                </p>
-                <button
-                  className="btn secondary full"
-                  onClick={() => {
-                    const routine = routineFromWorkout(state, popup.workout);
-                    if (routine) setPopup({ type: "routine", routine });
-                  }}
-                >
-                  Review & update routine
-                </button>
-                <button
-                  className="btn secondary full"
-                  onClick={() => {
-                    const routine = routineFromWorkout(state, popup.workout);
-                    if (routine)
-                      setPopup({
-                        type: "variation-editor",
-                        routineId: routine.id,
-                        routine: {
-                          ...routine,
-                          id: uid(),
-                          name: `${routine.name} variation`.slice(0, 100),
-                          days: [],
-                          variations: undefined,
-                        },
-                      });
-                  }}
-                >
-                  Save lineup as a variation
-                </button>
-              </div>
-            )}
+        <Modal
+          title="Workout saved"
+          className="finish-recap-modal"
+          onClose={() => setPopup(null)}
+        >
+          <FinishRecap
+            workout={popup.workout}
+            state={state}
+            exercises={exercises}
+            onView={() => detail(popup.workout)}
+            onClose={() => setPopup(null)}
+          />
+          <details className="finish-recap-more">
+            <summary>More options</summary>
+            <button
+              className="btn secondary full summary-another-workout"
+              onClick={() => start()}
+            >
+              <Plus size={17} />
+              {state.draft
+                ? "Resume workout in progress"
+                : "Start another workout"}
+            </button>
+            {popup.workout.routineId &&
+              state.routines.some((r) => r.id === popup.workout.routineId) && (
+                <div className="save-lineup-option">
+                  <p>
+                    Want this exercise lineup next time? Review it before
+                    updating your routine.
+                  </p>
+                  <button
+                    className="btn secondary full"
+                    onClick={() => {
+                      const routine = routineFromWorkout(state, popup.workout);
+                      if (routine) setPopup({ type: "routine", routine });
+                    }}
+                  >
+                    Review & update routine
+                  </button>
+                  <button
+                    className="btn secondary full"
+                    onClick={() => {
+                      const routine = routineFromWorkout(state, popup.workout);
+                      if (routine)
+                        setPopup({
+                          type: "variation-editor",
+                          routineId: routine.id,
+                          routine: {
+                            ...routine,
+                            id: uid(),
+                            name: `${routine.name} variation`.slice(0, 100),
+                            days: [],
+                            variations: undefined,
+                          },
+                        });
+                    }}
+                  >
+                    Save lineup as a variation
+                  </button>
+                </div>
+              )}
+          </details>
         </Modal>
       )}
       {popup?.type === "measurement" && (
@@ -2817,8 +2825,10 @@ export default function Forma() {
               ))}
             {query &&
               exercises
-                .filter((e) =>
-                  e.name.toLowerCase().includes(query.toLowerCase()),
+                .filter((e) => matchesExercise(e, query))
+                .sort(
+                  (a, b) =>
+                    exerciseSearchRank(a, query) - exerciseSearchRank(b, query),
                 )
                 .slice(0, 10)
                 .map((e) => (
@@ -2828,7 +2838,13 @@ export default function Forma() {
                   >
                     <Dumbbell size={17} />
                     <span>{e.name}</span>
-                    <small>EXERCISE</small>
+                    <small>
+                      {exerciseSearchMatch(e, query) === "close"
+                        ? "CLOSE MATCH"
+                        : exerciseSearchMatch(e, query) === "alias"
+                          ? "COMMON NAME"
+                          : "EXERCISE"}
+                    </small>
                     <ChevronRight size={15} />
                   </button>
                 ))}

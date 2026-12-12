@@ -17,6 +17,9 @@ import { Modal, num } from "./ui";
 import GroupedIntegerField from "./grouped-integer-field";
 import StepTrends from "./step-trends";
 import Pagination from "./pagination";
+import QuickDates from "./quick-dates";
+import EntryUndo from "./entry-undo";
+import { restoreDeletedEntry } from "@/lib/entry-recovery";
 
 const dayLabel = (date: string) =>
   new Date(date + "T12:00:00").toLocaleDateString(undefined, {
@@ -142,7 +145,9 @@ export default function DailySteps({
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [page, setPage] = useState(0),
-    [remove, setRemove] = useState<string | null>(null);
+    [deleted, setDeleted] = useState<
+      NonNullable<AppState["dailySteps"]>[number] | null
+    >(null);
   const rows = [...(state.dailySteps ?? [])].sort((a, b) =>
     b.date.localeCompare(a.date),
   );
@@ -166,6 +171,64 @@ export default function DailySteps({
       title="Daily steps"
       onClose={onClose}
     >
+      {deleted &&
+        !state.dailySteps?.some((row) => row.date === deleted.date) &&
+        (state.dailySteps?.length ?? 0) < 20000 && (
+          <EntryUndo
+            message={`Deleted steps for ${dayLabel(deleted.date)}.`}
+            onDismiss={() => setDeleted(null)}
+            onUndo={() => {
+              onUpdate((current) => ({
+                ...current,
+                dailySteps: restoreDeletedEntry(
+                  current.dailySteps ?? [],
+                  deleted,
+                  (entry) => entry.date,
+                  20000,
+                ),
+              }));
+              if (date === deleted.date) setSteps(deleted.steps);
+              setDeleted(null);
+              setNotice("Step total restored.");
+            }}
+          />
+        )}
+      <div
+        className="steps-view-tabs"
+        role="tablist"
+        aria-label="Daily steps sections"
+      >
+        {(["log", "trends"] as const).map((section) => (
+          <button
+            key={section}
+            role="tab"
+            id={`${sectionId}-${section}-tab`}
+            aria-selected={view === section}
+            aria-controls={`${sectionId}-${section}`}
+            tabIndex={view === section ? 0 : -1}
+            onClick={() => setView(section)}
+            onKeyDown={(event) => {
+              if (
+                !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+              )
+                return;
+              event.preventDefault();
+              const next =
+                event.key === "Home"
+                  ? "log"
+                  : event.key === "End"
+                    ? "trends"
+                    : view === "log"
+                      ? "trends"
+                      : "log";
+              setView(next);
+              document.getElementById(`${sectionId}-${next}-tab`)?.focus();
+            }}
+          >
+            {section === "log" ? "Log & history" : "Trends & insights"}
+          </button>
+        ))}
+      </div>
       <div
         role="tabpanel"
         id={`${sectionId}-log`}
@@ -193,6 +256,7 @@ export default function DailySteps({
             }
           }}
         >
+          <QuickDates value={date} onChange={selectDate} today={today} />
           <div className="steps-entry-row">
             <label>
               Date
@@ -337,39 +401,20 @@ export default function DailySteps({
                 <button
                   className="icon-btn danger-text"
                   aria-label={`Delete steps for ${row.date}`}
-                  onClick={() => setRemove(row.date)}
+                  onClick={() => {
+                    setDeleted(row);
+                    onUpdate((current) => ({
+                      ...current,
+                      dailySteps: current.dailySteps?.filter(
+                        (entry) => entry.date !== row.date,
+                      ),
+                    }));
+                    if (date === row.date) setSteps(null);
+                    setNotice("");
+                  }}
                 >
                   <Trash2 size={16} />
                 </button>
-                {remove === row.date && (
-                  <div className="steps-delete-confirm">
-                    <span>Delete this day’s step total?</span>
-                    <button
-                      className="text-btn"
-                      onClick={() => setRemove(null)}
-                    >
-                      Keep
-                    </button>
-                    <button
-                      className="text-btn danger-text"
-                      onClick={() => {
-                        onUpdate((s) => ({
-                          ...s,
-                          dailySteps: s.dailySteps?.filter(
-                            (entry) => entry.date !== row.date,
-                          ),
-                        }));
-                        if (date === row.date) setSteps(null);
-                        setRemove(null);
-                        setNotice(
-                          `Step total deleted for ${dayLabel(row.date)}.`,
-                        );
-                      }}
-                    >
-                      Delete day
-                    </button>
-                  </div>
-                )}
               </div>
             ))}
             <Pagination
@@ -379,47 +424,10 @@ export default function DailySteps({
               label="Step history pages"
               onPage={(next) => {
                 setPage(next);
-                setRemove(null);
               }}
             />
           </div>
         </details>
-      </div>
-      <div
-        className="steps-view-tabs"
-        role="tablist"
-        aria-label="Daily steps sections"
-      >
-        {(["log", "trends"] as const).map((section) => (
-          <button
-            key={section}
-            role="tab"
-            id={`${sectionId}-${section}-tab`}
-            aria-selected={view === section}
-            aria-controls={`${sectionId}-${section}`}
-            tabIndex={view === section ? 0 : -1}
-            onClick={() => setView(section)}
-            onKeyDown={(event) => {
-              if (
-                !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
-              )
-                return;
-              event.preventDefault();
-              const next =
-                event.key === "Home"
-                  ? "log"
-                  : event.key === "End"
-                    ? "trends"
-                    : view === "log"
-                      ? "trends"
-                      : "log";
-              setView(next);
-              document.getElementById(`${sectionId}-${next}-tab`)?.focus();
-            }}
-          >
-            {section === "log" ? "Log & history" : "Trends & insights"}
-          </button>
-        ))}
       </div>
       <div
         role="tabpanel"

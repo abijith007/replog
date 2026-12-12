@@ -1,37 +1,27 @@
 "use client";
-import {
-  ArrowRight,
-  BarChart3,
-  CalendarDays,
-  Footprints,
-  Pencil,
-  Ruler,
-  Trophy,
-} from "lucide-react";
-import type { AppState, Exercise, Workout } from "@/lib/model";
+import { ChevronRight, Pencil, Ruler, Settings2 } from "lucide-react";
+import type { AppState } from "@/lib/model";
 import { profileSummary } from "@/lib/training-overview";
 import type { User } from "./auth-screen";
 import Avatar from "./avatar";
-import WorkoutFeedCard from "./workout-feed-card";
+import InjuryRecovery from "./injury-recovery";
 
 export default function ProfileView({
   user,
   state,
-  exercises,
-  nav,
-  onDetails,
+  onAccount,
+  onSettings,
   onMeasurements,
-  onSteps,
-  onCalendar,
+  onWeight,
+  onUpdate,
 }: {
   user: User;
   state: AppState;
-  exercises: Exercise[];
-  nav: (page: string) => void;
-  onDetails: (w: Workout) => void;
+  onAccount: () => void;
+  onSettings: () => void;
   onMeasurements: () => void;
-  onSteps: () => void;
-  onCalendar: () => void;
+  onWeight: () => void;
+  onUpdate: (fn: (state: AppState) => AppState) => void;
 }) {
   const summary = profileSummary(state);
   return (
@@ -39,110 +29,62 @@ export default function ProfileView({
       <div className="profile-page-heading">
         <h1>Profile</h1>
       </div>
-      <section className="profile-identity" aria-label="Your profile">
-        <button
-          className="profile-photo-button"
-          onClick={() => nav("settings")}
-          aria-label="Change profile photo"
-        >
-          <Avatar user={user} />
-          <span>
-            <Pencil size={12} />
-          </span>
-        </button>
-        <div className="profile-name">
-          <h2>{user.name}</h2>
-          <p>
-            {user.username
-              ? `@${user.username}`
-              : "Your training, in one place"}
-          </p>
-          {!user.avatarVersion && (
-            <button className="text-btn" onClick={() => nav("settings")}>
-              Add your photo
-              <ArrowRight size={13} />
+      <div className="profile-layout">
+        <div className="profile-summary">
+          <section className="profile-identity" aria-label="Personal details">
+            <Avatar user={user} />
+            <div className="profile-name">
+              <h2>{user.name}</h2>
+              {user.username && <p>@{user.username}</p>}
+            </div>
+            <button className="text-btn profile-edit-link" onClick={onAccount}>
+              <Pencil size={14} /> Edit profile
             </button>
-          )}
-        </div>
-      </section>
-      <div
-        className="profile-stats"
-        role="group"
-        aria-label="Lifetime training"
-      >
-        <div>
-          <strong>{summary.workouts}</strong>
-          <span>workouts</span>
-        </div>
-        <div>
-          <strong>{summary.trainingDays}</strong>
-          <span>training days</span>
-        </div>
-        <div>
-          <strong>
-            {summary.streak}
-            <small> wk</small>
-          </strong>
-          <span>weekly streak</span>
-        </div>
-      </div>
-      <div className="profile-shortcuts" aria-label="Profile shortcuts">
-        <button onClick={() => nav("progress")}>
-          <BarChart3 size={19} />
-          <span>Progress & goals</span>
-          <ArrowRight size={15} />
-        </button>
-        <button onClick={onMeasurements}>
-          <Ruler size={19} />
-          <span>Measurements & photos</span>
-          <ArrowRight size={15} />
-        </button>
-        <button onClick={onCalendar}>
-          <CalendarDays size={19} />
-          <span>Calendar</span>
-          <ArrowRight size={15} />
-        </button>
-        <button onClick={onSteps}>
-          <Footprints size={19} />
-          <span>Steps & trends</span>
-          <ArrowRight size={15} />
-        </button>
-      </div>
-      <section className="profile-workouts" aria-label="Your recent workouts">
-        <div className="profile-section-title">
-          <h2>Recent workouts</h2>
-          <button className="text-btn" onClick={() => nav("history")}>
-            View history
-            <ArrowRight size={14} />
-          </button>
-        </div>
-        {summary.history.length ? (
-          <div className="profile-workout-list">
-            {summary.history.slice(0, 2).map((w) => (
-              <WorkoutFeedCard
-                key={w.id}
-                workout={w}
-                state={state}
-                exercises={exercises}
-                onOpen={() => onDetails(w)}
-              />
-            ))}
+          </section>
+          <div
+            className="profile-stats"
+            role="group"
+            aria-label="Lifetime training"
+          >
+            <div>
+              <strong>{summary.workouts}</strong>
+              <span>workouts</span>
+            </div>
+            <div>
+              <strong>{summary.trainingDays}</strong>
+              <span>training days</span>
+            </div>
+            <div>
+              <strong>
+                {summary.streak}
+                <small> wk</small>
+              </strong>
+              <span>weekly streak</span>
+            </div>
           </div>
-        ) : (
-          <div className="profile-empty">
-            <DumbbellIcon />
-            <h3>No workouts yet</h3>
-            <p>Log your first workout.</p>
-            <button className="btn primary" onClick={() => nav("routines")}>
-              Go to Workout
-              <ArrowRight size={15} />
+        </div>
+        <section className="profile-groups" aria-labelledby="profile-records">
+          <h2 id="profile-records">Training records</h2>
+          <div className="profile-group-row">
+            <button className="profile-group-link" onClick={onMeasurements}>
+              <Ruler size={17} />
+              <span>Measurements &amp; photos</span>
+              <ChevronRight size={15} />
+            </button>
+            <button className="text-btn" onClick={onWeight}>
+              Log weight
             </button>
           </div>
-        )}
-      </section>
+          <InjuryRecovery state={state} onUpdate={onUpdate} />
+          <div className="profile-group-row">
+            <button className="profile-group-link" onClick={onSettings}>
+              <Settings2 size={17} />
+              <span>Settings</span>
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
   );
-}
-function DumbbellIcon() {
-  return <Trophy size={25} aria-hidden="true" />;
 }

@@ -13,17 +13,19 @@ export default function ProgressFocus({
   exercises,
   period,
   onReview,
+  compact = false,
 }: {
   state: AppState;
   exercises: Exercise[];
   period: TrainingPeriod;
   onReview: () => void;
+  compact?: boolean;
 }) {
   const focus = useMemo(
     () => trainingFocus(state, exercises, period),
     [state, exercises, period],
   );
-  const findings = focus.priorities.slice(0, 3);
+  const findings = focus.priorities.slice(0, compact ? 1 : 3);
   const evidenceDays = new Set(
     findings.flatMap((finding) =>
       finding.evidence.map((workout) => localDate(workout.startedAt)),

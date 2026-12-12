@@ -1,0 +1,457 @@
+.app-shell .sidebar {
+  background: var(--surface);
+  color: var(--muted);
+  border-inline-end: 1px solid var(--ui-border-subtle);
+}
+.sidebar .brand,
+.sidebar .sidebar-profile strong {
+  color: var(--ink);
+}
+.app-shell .sidebar :is(nav, .sidebar-bottom) > button:hover {
+  background: var(--theme-soft);
+}
+.app-shell .sidebar :is(nav, .sidebar-bottom) > button.active {
+  color: var(--accent-ink);
+  background: var(--theme-accent-soft);
+}
+.app-shell .sidebar nav button.active :is(svg, .nav-active-dot) {
+  color: currentColor;
+}
+.app-shell .sidebar nav button.active .nav-active-dot {
+  background: currentColor;
+}
+.sidebar .sidebar-profile .icon-btn {
+  color: var(--muted);
+}
+
+/* The signed-out illustration panel uses a dark surface in both themes. */
+.auth-story :is(.auth-eyebrow, .auth-footer),
+.auth-story > p {
+  color: #d5cbd4;
+}
+.auth-story h1 em {
+  color: #ffae85;
+}
+.auth-story .visual-sticker {
+  color: #281810;
+}
+
+.workspace-resume {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding-inline: 8px;
+  color: var(--accent-ink);
+  background: var(--theme-accent-soft);
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.workspace-resume:hover {
+  border-color: var(--theme-warm-border);
+}
+.app-shell .toast > span {
+  color: var(--ink);
+}
+.home-dashboard .dashboard-top[data-active-session="true"] .hero.session-card:not(.completed-session-card) {
+  --muted: #e1d4de;
+  background: linear-gradient(115deg, #3a2c29, #222328 76%);
+}
+.app-shell .home-dashboard .hero.session-card > .btn :is(.home-session-action-full, .home-session-action-short) {
+  color: inherit;
+}
+.app-shell .manual-entry-mode .previous-set-button {
+  color: var(--ink);
+  background: transparent;
+}
+.home-dashboard .dashboard-top[data-active-session="true"] .home-completed-next {
+  margin-block: 0 10px;
+  order: -1;
+}
+.home-dashboard .home-section-list[data-default-order="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.home-section-column {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 14px;
+}
+.home-dashboard .home-section-list:not([data-default-order="true"]) > .dashboard-top {
+  grid-column: 1 / -1;
+}
+.home-dashboard .home-desktop-activity {
+  display: none;
+}
+
+.history-refined {
+  max-width: 1120px;
+}
+.history-results-list,
+.history-detail-panel {
+  min-width: 0;
+}
+.history-detail-panel {
+  container-type: inline-size;
+  padding: 17px;
+}
+.history-detail-heading {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+.history-detail-heading h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.history-detail-heading time {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+.history-refined .history-session-open[aria-pressed="true"] {
+  background: var(--theme-accent-soft);
+  color: var(--ink);
+  border-radius: 8px;
+  box-shadow: inset 3px 0 var(--focus);
+}
+.history-detail-panel .saved-workout-toolbar {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+@container (max-width: 420px) {
+  .history-detail-panel .saved-exercise-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.app-shell .workout-page .live-workout-header {
+  display: grid;
+  grid-template-columns: 44px minmax(max-content, 1fr) minmax(0, auto) 44px;
+  align-items: center;
+  gap: 6px;
+}
+.app-shell .workout-page .live-workout-header > .live-workout-exit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.app-shell .workout-page .live-workout-header .live-workout-label {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  white-space: nowrap;
+}
+.app-shell .workout-page .live-workout-header .workout-save-status {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.app-shell .session-layout {
+  --session-width: 650px;
+  max-width: var(--session-width);
+}
+.app-shell .session-layout .workout-finish-banner.session-action-bar {
+  max-width: var(--session-width);
+}
+.app-shell .correction-set-row[data-changed="true"] .correction-set-index {
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+.correction-recorded {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: .75rem;
+  padding-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.workout-hub-plan {
+  display: none;
+}
+.training-calendar-vertical .card-heading {
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.training-calendar-vertical .week-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+.training-calendar-vertical .week-grid .week-day {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+  min-height: 49px;
+  width: 100%;
+  gap: 2px 9px;
+  padding: 7px 9px;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ui-border-subtle);
+  border-radius: 0;
+}
+.training-calendar-vertical .week-grid .week-day:last-child {
+  border-bottom: 0;
+}
+.training-calendar-vertical .week-grid .week-day.today {
+  background: var(--theme-accent-soft);
+  border-radius: 8px;
+}
+.training-calendar-vertical .week-label {
+  grid-row: 1 / 3;
+}
+.training-calendar-vertical .week-day strong,
+.training-calendar-vertical .week-day small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.training-calendar-vertical .week-grid .week-day > strong {
+  display: flex;
+  min-height: 0;
+}
+.training-calendar-vertical .week-grid .week-day > small {
+  grid-column: 2;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+}
+
+.progress-heading-row {
+  margin-bottom: 8px;
+}
+.strength-comparison {
+  min-width: 0;
+}
+.strength-comparison > h3 {
+  margin: 0 0 10px;
+  font-size: .875rem;
+}
+.strength-tab-refined .strength-comparison .progress-snapshot {
+  margin-block: 0;
+}
+.app-shell .exercise-library .exercise-grid .library-exercise h3 {
+  min-width: 0;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.exercise-library .exercise-grid .library-exercise > div {
+  min-width: 0;
+}
+
+.profile-layout,
+.settings-sections,
+.settings-group {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.profile-summary {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+}
+.profile-page .profile-summary .profile-stats {
+  margin: 0;
+}
+.profile-groups > h2,
+.settings-group > h2 {
+  font-size: .9375rem;
+  margin: 0;
+}
+.settings-group > h2 {
+  padding-inline: 12px;
+}
+.settings-group {
+  min-width: 0;
+  gap: 7px;
+}
+.settings-group > .settings-section {
+  margin: 0;
+}
+.settings-group .settings-section > summary {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 16px;
+  min-height: 55px;
+  gap: 9px;
+}
+.settings-group .settings-section[open] > summary > svg:first-child {
+  transform: none;
+}
+
+@media (min-width: 1120px) {
+  .home-dashboard .home-section-list[data-default-order="true"] {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .home-dashboard .home-desktop-activity {
+    display: block;
+  }
+  .home-desktop-activity .home-panel-heading p {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .home-desktop-activity .training-heatmap {
+    max-width: none;
+    margin: 0;
+  }
+  .home-desktop-activity .heatmap-day {
+    min-height: 26px;
+  }
+  .home-desktop-activity .heatmap-day[aria-current="date"] {
+    box-shadow: inset 0 0 0 1px var(--theme-accent);
+  }
+  .home-desktop-activity .heatmap-day[data-future="true"] {
+    background: transparent;
+    opacity: 0.65;
+  }
+  .home-desktop-activity .training-heatmap-legend {
+    margin-bottom: 0;
+  }
+  .history-results-split,
+  .workout-hub-grid,
+  .profile-layout,
+  .settings-page .settings-sections {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+  .history-results-split {
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  }
+  .history-refined .history-session-open {
+    padding-inline: 11px;
+  }
+  .workout-hub-grid {
+    grid-template-columns: minmax(0, 1.7fr) minmax(270px, 1fr);
+  }
+  .workout-hub-plan {
+    display: block;
+    min-width: 0;
+  }
+  .workout-hub-plan > .training-calendar {
+    margin: 0;
+  }
+  .workout-hub-grid .routine-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workout-library-links > button:first-child {
+    display: none;
+  }
+  .progress-heading-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .progress-heading-row .progress-intro,
+  .progress-heading-row .progress-range {
+    margin: 0;
+  }
+  .progress-heading-row .progress-intro {
+    flex: 1;
+  }
+  .strength-tab-refined:has(.body-trend-visual) {
+    display: grid;
+    grid-template-columns: minmax(240px, .8fr) minmax(0, 1.4fr);
+    gap: 12px 17px;
+    align-items: start;
+  }
+  .strength-tab-refined:has(.body-trend-visual) > * {
+    grid-column: 1 / -1;
+  }
+  .strength-tab-refined:has(.body-trend-visual) > .strength-comparison {
+    grid-column: 1;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--theme-soft);
+  }
+  .strength-tab-refined:has(.body-trend-visual) > .body-progress-visuals {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .strength-tab-refined .body-trend-visual {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .app-shell .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .app-shell .topbar :is(.topbar-left, .topbar-right) {
+    min-width: 0;
+    gap: 2px;
+  }
+  .app-shell .topbar .topbar-right {
+    justify-content: end;
+  }
+  .app-shell .topbar button.sync-status {
+    margin: 0;
+  }
+  .app-shell .topbar .workspace-search {
+    width: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+  .app-shell .topbar .search-trigger {
+    width: 44px;
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .app-shell .home-dashboard .hero.session-card > .btn .home-session-action-short {
+    display: inline;
+  }
+  .workspace-resume {
+    flex: 0 0 44px;
+    padding: 0;
+    min-height: 44px;
+  }
+  .workspace-resume > span {
+    display: none;
+  }
+  .app-shell .workout-page .live-workout-header {
+    grid-template-columns: 36px minmax(max-content, 1fr) minmax(0, auto) 36px;
+    gap: 3px;
+  }
+  .app-shell .workout-page .live-workout-header > .icon-btn {
+    min-width: 36px;
+    width: 36px;
+  }
+  .app-shell .workout-page .live-workout-header .workout-save-status {
+    display: block;
+    text-align: right;
+  }
+  .app-shell .workout-page .live-workout-header .workout-save-status > svg {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .app-shell .topbar-right .workspace-search {
+    display: inline-flex;
+  }
+  .app-shell .topbar .mobile-wordmark {
+    font-size: 17px;
+  }
+}

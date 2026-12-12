@@ -39,9 +39,10 @@ export default function NumberField({
       {...props}
       type="number"
       value={text}
-      onFocus={() => {
+      onFocus={(event) => {
         focused.current = true;
         edited.current = false;
+        props.onFocus?.(event);
       }}
       onInput={(event) => {
         edited.current = true;

@@ -655,23 +655,6 @@
 .logger-controls-more {
   display: none;
 }
-.logger-controls-content {
-  display: grid;
-  gap: 12px;
-}
-.logger-controls-content > label {
-  display: grid;
-  gap: 8px;
-  font-size: 13px;
-}
-.logger-controls-content > button {
-  min-height: 44px;
-  justify-content: flex-start;
-}
-.logger-controls-content textarea {
-  min-height: 90px;
-  font-size: 16px;
-}
 .page-overview .overview-log-actions {
   grid-template-columns: repeat(2, max-content);
 }
@@ -1079,4 +1062,61 @@
   .activity-selection dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.profile-identity > .avatar {
+  flex: none;
+  width: 55px;
+  height: 55px;
+  font-size: 21px;
+}
+.profile-page .profile-identity {
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.profile-edit-link {
+  margin-inline-start: auto;
+  min-width: max-content;
+  min-height: 44px;
+  font-size: 12px;
+}
+.profile-groups {
+  display: grid;
+  gap: 10px;
+}
+.profile-group-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.profile-group-link {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: none;
+  color: var(--ink);
+  border: 0;
+  padding: 0;
+  text-align: left;
+  min-height: 46px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.profile-group-link > svg {
+  flex: none;
+  color: var(--muted);
+}
+.profile-group-link > span {
+  flex: 1;
+}
+.profile-group-row > .text-btn {
+  flex: none;
+  min-height: 44px;
+  font-size: 12px;
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useId } from "react";
 import { Camera, Download, Plus, Ruler, Trash2, X } from "lucide-react";
 import {
   type AppState,
@@ -12,6 +12,8 @@ import { localDate } from "@/lib/training";
 import { toCm, toLengthDisplay } from "@/lib/units";
 import { Modal, num, Chart } from "./ui";
 import NumberField from "./number-field";
+import EntryUndo from "./entry-undo";
+import { restoreDeletedEntry } from "@/lib/entry-recovery";
 type Photo = {
   id: string;
   date: string;
@@ -70,6 +72,7 @@ export default function BodyProgress({
   onUnit: (unit: "cm" | "in") => void;
   onClose: () => void;
 }) {
+  const measurementId = useId();
   const [tab, setTab] = useState<"measurements" | "photos">("measurements"),
     [metric, setMetric] = useState<BodyMetric["metric"]>("Waist"),
     [value, setValue] = useState<number | null>(null),
@@ -84,7 +87,7 @@ export default function BodyProgress({
     [photoLoading, setPhotoLoading] = useState(false),
     [selected, setSelected] = useState<string[]>([]),
     [removePhoto, setRemovePhoto] = useState<string | null>(null),
-    [removeMetric, setRemoveMetric] = useState<string | null>(null);
+    [deletedMetric, setDeletedMetric] = useState<BodyMetric | null>(null);
   const file = useRef<HTMLInputElement>(null),
     unit = state.settings.lengthUnit ?? "cm";
   const rows = (state.bodyMetrics ?? [])
@@ -146,6 +149,24 @@ export default function BodyProgress({
   }
   return (
     <Modal title="Body progress" onClose={onClose} wide>
+      {deletedMetric &&
+        !state.bodyMetrics?.some((entry) => entry.id === deletedMetric.id) &&
+        (state.bodyMetrics?.length ?? 0) < 5000 && (
+          <EntryUndo
+            message="Measurement deleted."
+            onDismiss={() => setDeletedMetric(null)}
+            onUndo={() => {
+              onMetrics((current) =>
+                restoreDeletedEntry(
+                  current.bodyMetrics ?? [],
+                  deletedMetric,
+                  (entry) => entry.id,
+                ),
+              );
+              setDeletedMetric(null);
+            }}
+          />
+        )}
       <div className="tool-tabs" role="group" aria-label="Body progress view">
         <button
           aria-pressed={tab === "measurements"}
@@ -186,22 +207,6 @@ export default function BodyProgress({
                 ))}
               </select>
             </label>
-            <div
-              className="unit-switch"
-              role="group"
-              aria-label="Measurement length unit"
-            >
-              {(["cm", "in"] as const).map((u) => (
-                <button
-                  aria-pressed={unit === u}
-                  className={unit === u ? "selected" : ""}
-                  onClick={() => onUnit(u)}
-                  key={u}
-                >
-                  {u}
-                </button>
-              ))}
-            </div>
           </div>
           <form
             className="body-metric-form"
@@ -232,22 +237,35 @@ export default function BodyProgress({
             }}
           >
             <div className="form-grid">
-              <label>
-                {metric} ({unit})
-                <NumberField
-                  key={unit}
-                  aria-label="Measurement value"
-                  value={value === null ? null : toLengthDisplay(value, unit)}
-                  required
-                  min={toLengthDisplay(1, unit)}
-                  max={toLengthDisplay(400, unit)}
-                  step="any"
-                  inputMode="decimal"
-                  onValueChange={(v) =>
-                    setValue(v === null ? null : toCm(v, unit))
-                  }
-                />
-              </label>
+              <div className="body-measurement-field">
+                <label htmlFor={measurementId}>{metric}</label>
+                <div className="body-measurement-value">
+                  <NumberField
+                    id={measurementId}
+                    key={unit}
+                    aria-label="Measurement value"
+                    value={value === null ? null : toLengthDisplay(value, unit)}
+                    required
+                    min={toLengthDisplay(1, unit)}
+                    max={toLengthDisplay(400, unit)}
+                    step="any"
+                    inputMode="decimal"
+                    onValueChange={(v) =>
+                      setValue(v === null ? null : toCm(v, unit))
+                    }
+                  />
+                  <select
+                    aria-label="Measurement length unit"
+                    value={unit}
+                    onChange={(event) =>
+                      onUnit(event.target.value as "cm" | "in")
+                    }
+                  >
+                    <option value="cm">cm</option>
+                    <option value="in">in</option>
+                  </select>
+                </div>
+              </div>
               <label>
                 Date
                 <input
@@ -261,16 +279,19 @@ export default function BodyProgress({
                 />
               </label>
             </div>
-            <label>
-              Note
-              <input
-                aria-label="Measurement note"
-                value={note}
-                maxLength={3000}
-                placeholder="Optional · measurement conditions"
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
+            <details className="measurement-note">
+              <summary>Optional note</summary>
+              <label>
+                Note
+                <input
+                  aria-label="Measurement note"
+                  value={note}
+                  maxLength={3000}
+                  placeholder="Optional · measurement conditions"
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </label>
+            </details>
             <button className="btn primary">
               <Plus size={16} />
               Log measurement
@@ -302,7 +323,14 @@ export default function BodyProgress({
                 <button
                   className="icon-btn"
                   aria-label={`Delete measurement ${m.date}`}
-                  onClick={() => setRemoveMetric(m.id)}
+                  onClick={() => {
+                    setDeletedMetric(m);
+                    onMetrics((current) =>
+                      (current.bodyMetrics ?? []).filter(
+                        (entry) => entry.id !== m.id,
+                      ),
+                    );
+                  }}
                 >
                   <Trash2 size={16} />
                 </button>
@@ -517,32 +545,6 @@ export default function BodyProgress({
               }}
             >
               Delete photo
-            </button>
-          </div>
-        </Modal>
-      )}
-      {removeMetric && (
-        <Modal
-          title="Delete this measurement?"
-          onClose={() => setRemoveMetric(null)}
-        >
-          <div className="modal-actions">
-            <button
-              className="btn secondary"
-              onClick={() => setRemoveMetric(null)}
-            >
-              Keep measurement
-            </button>
-            <button
-              className="btn danger"
-              onClick={() => {
-                onMetrics((s) =>
-                  (s.bodyMetrics ?? []).filter((m) => m.id !== removeMetric),
-                );
-                setRemoveMetric(null);
-              }}
-            >
-              Delete measurement
             </button>
           </div>
         </Modal>

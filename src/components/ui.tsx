@@ -87,7 +87,7 @@ export function Chart({
     p = 34,
     max = Math.max(...values, 1) * 1.15;
   const points = values.map((v, i) => [
-    p + (i * (w - p * 2)) / Math.max(1, values.length - 1),
+    values.length === 1 ? w / 2 : p + (i * (w - p * 2)) / (values.length - 1),
     h - p - (v / max) * (h - p * 2),
   ]);
   const path = points
@@ -116,13 +116,13 @@ export function Chart({
                 x2={w - p}
                 y1={p + (i * (h - 2 * p)) / 3}
                 y2={p + (i * (h - 2 * p)) / 3}
-                stroke="#e9ece5"
+                stroke="var(--line)"
                 strokeDasharray="3 5"
               />
               <text
                 x={0}
                 y={p + (i * (h - 2 * p)) / 3 + 4}
-                fill="#696270"
+                fill="var(--muted)"
                 fontSize="11"
               >
                 {num(
@@ -135,25 +135,29 @@ export function Chart({
           ))}
           {values.length > 0 && (
             <>
-              <path
-                d={`${path} L ${w - p} ${h - p} L ${p} ${h - p} Z`}
-                fill={`url(#${shadeId})`}
-              />
-              <path
-                d={path}
-                fill="none"
-                stroke={color}
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+              {values.length > 1 && (
+                <path
+                  d={`${path} L ${w - p} ${h - p} L ${p} ${h - p} Z`}
+                  fill={`url(#${shadeId})`}
+                />
+              )}
+              {values.length > 1 && (
+                <path
+                  d={path}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
               {points.map(([x, y], i) => (
                 <g key={i}>
                   <circle
                     cx={x}
                     cy={y}
                     r={selected === i ? 6 : 4}
-                    fill="white"
+                    fill="var(--surface)"
                     stroke={color}
                     strokeWidth="2"
                   >
@@ -167,7 +171,7 @@ export function Chart({
                       x={x}
                       y={h - 7}
                       textAnchor="middle"
-                      fill="#696270"
+                      fill="var(--muted)"
                       fontSize="11"
                     >
                       {labels[i]}
@@ -195,6 +199,11 @@ export function Chart({
           ))}
         </div>
       </div>
+      {values.length === 1 && (
+        <p className="chart-baseline-note">
+          Baseline recorded · add another entry to see a trend.
+        </p>
+      )}
       {selected !== null && (
         <ChartSelection
           title={labels[selected]}

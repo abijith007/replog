@@ -1,6 +1,12 @@
 "use client";
 import ExerciseVisual from "./exercise-visual";
-import { matchesExercise } from "@/lib/exercise-search";
+import { exercisePriority } from "@/lib/routine-priority";
+import {
+  matchesExercise,
+  exerciseSearchRank,
+  exerciseSearchMatch,
+} from "@/lib/exercise-search";
+import { useRoutineDraft } from "./use-routine-draft";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   Plus,
@@ -39,6 +45,7 @@ export function ExercisePicker({
   recentIds = [],
   preferredIds = [],
   onTogglePreferred,
+  intent = "add",
 }: {
   exercises: Exercise[];
   onSelect: (id: string) => void;
@@ -55,6 +62,7 @@ export function ExercisePicker({
   recentIds?: string[];
   preferredIds?: string[];
   onTogglePreferred?: (id: string) => void;
+  intent?: "add" | "swap";
 }) {
   const [selected, setSelected] = useState<string[]>([]);
   const multi = !!onSelectMany;
@@ -71,6 +79,7 @@ export function ExercisePicker({
     )
     .sort(
       (a, b) =>
+        exerciseSearchRank(a, q) - exerciseSearchRank(b, q) ||
         Number(preferredIds.includes(b.id)) -
           Number(preferredIds.includes(a.id)) ||
         (recentIds.includes(a.id) ? recentIds.indexOf(a.id) : Infinity) -
@@ -95,7 +104,7 @@ export function ExercisePicker({
       title={title}
       subtitle={subtitle}
       onClose={onClose}
-      className="exercise-picker-modal"
+      className={`exercise-picker-modal${intent === "swap" ? " exercise-swap-picker" : ""}`}
       footer={
         multi && (
           <div className="picker-selection-tray">
@@ -207,9 +216,20 @@ export function ExercisePicker({
                     )}
                   {e.muscle} · {e.equipment}
                 </small>
+                {q.trim() && exerciseSearchMatch(e, q) !== "exact" && (
+                  <small className="exercise-search-hint">
+                    {exerciseSearchMatch(e, q) === "close"
+                      ? "Close name match"
+                      : "Common name match"}
+                  </small>
+                )}
               </span>
               {selected.includes(e.id) ? (
                 <Check size={18} />
+              ) : intent === "swap" ? (
+                <span className="picker-swap-label">
+                  <Repeat2 size={15} /> Swap
+                </span>
               ) : (
                 <Plus size={18} />
               )}
@@ -291,20 +311,13 @@ export function RoutineEditor({
     "Friday",
     "Saturday",
   ];
-  const [r, setR] = useState<Routine>(
-      routine
-        ? structuredClone(routine)
-        : {
-            id: uid(),
-            name: "",
-            description: "",
-            color: "#f4dacb",
-            days: [],
-            exercises: [],
-          },
-    ),
-    [picker, setPicker] = useState<"add" | number | null>(null),
+  const draft = useRoutineDraft(routine, variation);
+  const r = draft.routine,
+    setR = draft.change;
+  const [leaving, setLeaving] = useState(false);
+  const [picker, setPicker] = useState<"add" | number | null>(null),
     [error, setError] = useState("");
+  const requestClose = () => (draft.dirty ? setLeaving(true) : onClose());
   const [dragged, setDragged] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   useEffect(() => {
@@ -359,7 +372,7 @@ export function RoutineEditor({
                               ? {
                                   sets: 3,
                                   repMin: 8,
-                                  repMax: 12,
+                                  repMax: 10,
                                   rest: defaultRest,
                                 }
                               : {}),
@@ -376,7 +389,7 @@ export function RoutineEditor({
                   ? { sets: 1, repMin: 1, repMax: 1, rest: 0, duration: 1200 }
                   : timed
                     ? { sets: 3, repMin: 1, repMax: 1, rest: 0, duration: 30 }
-                    : { sets: 3, repMin: 8, repMax: 12, rest: defaultRest }),
+                    : { sets: 3, repMin: 8, repMax: 10, rest: defaultRest }),
               },
             ],
     });
@@ -396,22 +409,96 @@ export function RoutineEditor({
                 : "Create a routine"
           }
 
-          onClose={onClose}
+          onClose={requestClose}
           className="routine-editor-modal"
           wide
           footer={
             <div className="routine-editor-actions">
-              <button className="btn secondary" type="button" onClick={onClose}>
-                Cancel
-              </button>
-              <button className="btn primary" type="submit" form={formId}>
-                <Check size={17} /> Save routine
+              {leaving ? (
+                <>
+                  <button
+                    className="btn primary"
+                    type="button"
+                    onClick={() => setLeaving(false)}
+                  >
+                    Keep editing
+                  </button>
+                  <button
+                    className="text-btn danger-text"
+                    type="button"
+                    onClick={() => {
+                      draft.clear();
+                      onClose();
+                    }}
+                  >
+                    Discard changes
+                  </button>
+                </>
+              ) : (
+                <button
+                  className="btn secondary"
+                  type="button"
+                  onClick={requestClose}
+                >
+                  Cancel
+                </button>
+              )}
+              <button
+                className="btn primary"
+                type="submit"
+                form={formId}
+                disabled={Boolean(draft.stale)}
+              >
+                <Check size={17} /> {leaving ? "Save & close" : "Save routine"}
               </button>
             </div>
           }
         >
+          {draft.stale && (
+            <details className="routine-draft-recovery" open>
+              <summary>A device draft is available</summary>
+              <p>
+                This routine changed since the draft was started. Review your
+                device draft before saving over the current routine.
+              </p>
+              <div className="tool-actions">
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={draft.restore}
+                >
+                  Review device draft
+                </button>
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={draft.discardStale}
+                >
+                  Discard device draft
+                </button>
+              </div>
+            </details>
+          )}
+          {draft.dirty && (
+            <p className="routine-draft-status" role="status">
+              {draft.status === "saved"
+                ? "Draft saved on this device"
+                : "Unsaved changes · keep this page open"}
+            </p>
+          )}
+          {leaving && (
+            <div className="routine-leave-notice" role="alert">
+              <strong>Keep your changes?</strong>
+              <p>
+                Save this routine, continue editing, or discard the device
+                draft.
+              </p>
+            </div>
+          )}
           <form
             id={formId}
+            inert={Boolean(draft.stale)}
+            aria-disabled={Boolean(draft.stale)}
             onInvalidCapture={(event) => {
               const field = event.target as HTMLInputElement;
               const row = field.closest<HTMLElement>("[data-routine-exercise]");
@@ -431,6 +518,7 @@ export function RoutineEditor({
               }
               try {
                 onSave(r);
+                draft.clear();
               } catch (error) {
                 setError(
                   error instanceof Error
@@ -621,7 +709,7 @@ export function RoutineEditor({
                       className="routine-target-toggle"
                       aria-expanded={expanded === x.exerciseId}
                       aria-controls={`${formId}-${x.exerciseId}-targets`}
-                      aria-label={`Edit targets for ${exercises.find((e) => e.id === x.exerciseId)?.name}`}
+                      title={`Edit targets for ${exercises.find((e) => e.id === x.exerciseId)?.name}`}
                       onClick={() =>
                         setExpanded(
                           expanded === x.exerciseId ? null : x.exerciseId,
@@ -640,7 +728,15 @@ export function RoutineEditor({
                                 ?.tracking === "cardio"
                               ? `intervals · ${Math.round(x.duration / 60)} min each`
                               : `holds · ${x.duration} sec each`
-                            : `sets · ${x.repMin}–${x.repMax} reps`}
+                            : `sets · ${x.repMin === x.repMax ? x.repMax : `${x.repMin}–${x.repMax}`} reps`}
+                          {" · "}
+                          {exercisePriority(
+                            x,
+                            exercises.find((e) => e.id === x.exerciseId),
+                            i,
+                          ) === "essential"
+                            ? "Essential"
+                            : "Optional"}
                         </small>
                       </span>
                       <ChevronDown size={17} />
@@ -698,6 +794,34 @@ export function RoutineEditor({
                     id={`${formId}-${x.exerciseId}-targets`}
                     hidden={expanded !== x.exerciseId}
                   >
+                    <label>
+                      Session priority
+                      <select
+                        aria-label={`Priority for ${exercises.find((e) => e.id === x.exerciseId)?.name}`}
+                        value={x.priority ?? "auto"}
+                        onChange={(event) =>
+                          change(
+                            i,
+                            "priority",
+                            event.target.value === "auto"
+                              ? undefined
+                              : event.target.value,
+                          )
+                        }
+                      >
+                        <option value="auto">
+                          Suggested (
+                          {exercisePriority(
+                            {},
+                            exercises.find((e) => e.id === x.exerciseId),
+                            i,
+                          )}
+                          )
+                        </option>
+                        <option value="essential">Essential</option>
+                        <option value="optional">Optional</option>
+                      </select>
+                    </label>
                     {exercises.find((e) => e.id === x.exerciseId)?.tracking ===
                       "cardio" || !!x.duration ? (
                       <div className="exercise-config cardio-routine-config">
@@ -962,7 +1086,7 @@ export function CustomExercise({
         <p className="fineprint">
           {tracking === "cardio"
             ? "Cardio logs minutes and optional distance, separately from lifting volume."
-            : "Weighted movements use total external load. For dumbbells, choose either total or per hand and use it consistently. Bodyweight movements log added load only."}
+            : "Dumbbell weights are per hand, not the pair combined. Barbells include the bar and plates; machines use their displayed load or total plates added. Bodyweight movements log added load only."}
         </p>
         {error && (
           <p className="form-error" role="alert">

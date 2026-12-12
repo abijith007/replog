@@ -52,9 +52,6 @@
 .launcher-label-short {
   display: none;
 }
-.app-shell .routine-card .routine-start {
-  color: var(--ink);
-}
 .app-shell .profile-shortcuts > button > svg:first-child {
   color: var(--muted);
 }
@@ -590,7 +587,7 @@
   line-height: 1.4;
   letter-spacing: -0.4px;
 }
-.app-shell .focus-mode .exercise-accordion-toggle svg {
+.app-shell .focus-mode .exercise-accordion-toggle > svg {
   flex-shrink: 0;
   transform: none;
   color: var(--muted);
@@ -679,17 +676,6 @@
     var(--surface)
   );
 }
-.app-shell .workout-page .set-row.next-set > .set-type-select {
-  color: var(--theme-accent, #ac4821);
-  background: color-mix(
-    in srgb,
-    var(--theme-accent, #ac4821) 10%,
-    var(--surface)
-  );
-}
-.app-shell .workout-page .set-row.next-set .workout-number :is(input, select) {
-  border-color: var(--theme-warm-border, #c48d70);
-}
 .app-shell .workout-page .previous-set {
   font-size: 11px;
   line-height: 1.5;
@@ -745,6 +731,9 @@
 .injury-editor-expanded > summary {
   display: none;
 }
+.workout-lineup-modal.modal > .modal-body {
+  padding-block: 4px;
+}
 .workout-lineup-modal .focus-lineup-items {
   display: grid;
   gap: 0;
@@ -753,8 +742,8 @@
 .workout-lineup-modal .focus-lineup-items > button {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
-  padding: 12px 6px;
-  min-height: 64px;
+  padding: 8px 6px;
+  min-height: 48px;
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -857,9 +846,6 @@
 .app-shell .workout-page .workout-number :is(input, select):focus {
   box-shadow: none;
   outline: none;
-}
-.app-shell .workout-page .set-row.next-set .workout-number :is(input, select) {
-  border-color: var(--line);
 }
 .app-shell .workout-page :is(button, summary):focus:not(:focus-visible) {
   outline: none;

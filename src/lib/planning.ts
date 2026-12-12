@@ -26,16 +26,26 @@ export const shortDate = (date: string) =>
     day: "numeric",
   });
 export function planningFor(state: AppState, now = new Date()): Planning {
-  return (
-    state.planning ?? {
-      restDays: [0, 1, 2, 3, 4, 5, 6].filter(
-        (day) => !state.routines.some((r) => r.days.includes(day)),
-      ),
-      carryForward: true,
-      startsOn: localDate(now),
-      exceptions: [],
-    }
-  );
+  const saved: Planning = state.planning ?? {
+    restDays: [0, 1, 2, 3, 4, 5, 6].filter(
+      (day) => !state.routines.some((r) => r.days.includes(day)),
+    ),
+    carryForward: true,
+    startsOn: localDate(now),
+    exceptions: [],
+  };
+  // Recognize existing five-day splits without rewriting their saved template.
+  // An explicit null opts back into a fixed week.
+  const split = state.routines
+    .filter((r) => r.days.length)
+    .sort((a, b) => Math.min(...a.days) - Math.min(...b.days));
+  if (
+    saved.rotationStartRoutineId === undefined &&
+    split.map((r) => r.name.trim().toLowerCase()).join(",") ===
+      "push,pull,legs,upper,lower"
+  )
+    return { ...saved, rotationStartRoutineId: split[0].id };
+  return saved;
 }
 export type PlannedSession = {
   id: string;
@@ -54,6 +64,106 @@ export type PlannedSession = {
 };
 export type TrainingPlan = { settings: Planning; sessions: PlannedSession[] };
 
+export const ROTATION_BREAK_DAYS = 4;
+
+export function rotationOrder(routines: Routine[], settings: Planning) {
+  if (!settings.rotationStartRoutineId) return [];
+  const order = routines
+    .map((routine) => ({
+      routine,
+      day: Math.min(
+        ...routine.days.filter((day) => !settings.restDays.includes(day)),
+      ),
+    }))
+    .filter(({ day }) => Number.isFinite(day))
+    .sort((a, b) => a.day - b.day)
+    .map(({ routine }) => routine);
+  const start = order.findIndex(
+    (r) => r.id === settings.rotationStartRoutineId,
+  );
+  return start > 0 ? [...order.slice(start), ...order.slice(0, start)] : order;
+}
+
+function projectRotation(
+  state: AppState,
+  settings: Planning,
+  order: Routine[],
+  today: string,
+  horizon: string,
+  add: (routine: Routine, date: string) => void,
+) {
+  const positions = new Map(order.map((r, index) => [r.id, index]));
+  const completed = state.workouts
+    .filter(
+      (w) =>
+        !w.sample &&
+        w.routineId &&
+        positions.has(w.routineId) &&
+        localDate(w.startedAt) <= today,
+    )
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const latestDay = completed.length ? localDate(completed[0].startedAt) : null;
+  const activeDay = state.draft ? localDate(state.draft.startedAt) : null;
+  // Only completing the expected routine consumes it. Extra sessions and
+  // discarded drafts cannot skip a step in the sequence.
+  let index = 0;
+  let prior: string | undefined;
+  for (const w of completed.reverse()) {
+    const date = localDate(w.startedAt);
+    if (
+      settings.restartAfterBreak &&
+      prior &&
+      addDays(prior, ROTATION_BREAK_DAYS + 1) <= date
+    )
+      index = 0;
+    const pos = positions.get(w.routineId!)!;
+    if (!prior || pos === index) {
+      index = (pos + 1) % order.length;
+      prior = date;
+    }
+  }
+  if (
+    settings.restartAfterBreak &&
+    prior &&
+    addDays(prior, ROTATION_BREAK_DAYS + 1) <= today
+  )
+    index = 0;
+  const exceptionsById = new Map(settings.exceptions.map((e) => [e.id, e]));
+  const fixed = settings.exceptions.filter(
+    (e) => e.explicit && e.date && e.date >= today,
+  );
+  const firstDay = settings.startsOn > today ? settings.startsOn : today;
+
+  for (let date = firstDay; date <= horizon; date = addDays(date, 1)) {
+    if (programOnDate(state, date) || activeDay === date || latestDay === date)
+      continue;
+
+    const routine = order[index];
+    const fixedToday = fixed.filter((e) => e.date === date);
+    if (fixedToday.length) {
+      if (fixedToday.some((e) => e.routineId === routine.id)) {
+        index = (index + 1) % order.length;
+      }
+      continue;
+    }
+    if (settings.restDays.includes(dayDate(date).getDay())) continue;
+    if (
+      fixed.some(
+        (e) =>
+          e.routineId === routine.id &&
+          e.originalDate <= date &&
+          e.date &&
+          e.date > date,
+      )
+    )
+      continue;
+    if (exceptionsById.get(sessionId(routine.id, date))?.date === null)
+      continue;
+    add(routine, date);
+    index = (index + 1) % order.length;
+  }
+}
+
 /** Project unfinished occurrences, without changing a routine or the actual workout dates. */
 export function buildPlan(
   state: AppState,
@@ -66,6 +176,7 @@ export function buildPlan(
   const horizon = addDays(visibleEnd > today ? visibleEnd : today, 56);
   const routines = new Map(state.routines.map((r) => [r.id, r]));
   const exceptions = new Map(settings.exceptions.map((e) => [e.id, e]));
+  const rotation = rotationOrder(state.routines, settings);
   const sessions: PlannedSession[] = [];
   const seen = new Set<string>();
   function add(routine: Routine, originalDate: string) {
@@ -99,7 +210,7 @@ export function buildPlan(
           ? block.days.some(
               (slot) => slot.day === day && slot.routineId === r.id,
             )
-          : r.days.includes(day)) &&
+          : !rotation.length && r.days.includes(day)) &&
         !settings.restDays.includes(day)
       )
         add(r, date);
@@ -108,6 +219,25 @@ export function buildPlan(
   for (const e of settings.exceptions) {
     const r = routines.get(e.routineId);
     if (r) add(r, e.originalDate);
+  }
+  if (rotation.length) {
+    // A projected day can disappear when the rotation advances. Keep links from
+    // saved workouts and the active draft so those occurrences still resolve.
+    for (const record of [
+      ...state.workouts.filter((w) => !w.sample),
+      state.draft,
+    ]) {
+      if (!record?.routineId || !record.plannedSessionId) continue;
+      const date = record.plannedSessionId.slice(-10);
+      const routine = routines.get(record.routineId);
+      if (
+        routine &&
+        /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        record.plannedSessionId === sessionId(routine.id, date)
+      )
+        add(routine, date);
+    }
+    projectRotation(state, settings, rotation, today, horizon, add);
   }
   sessions.sort(
     (a, b) =>
@@ -166,7 +296,7 @@ export function buildPlan(
   const queue: PlannedSession[] = [];
   for (const s of sessions) {
     if (s.status !== "planned" || s.requestedDate >= today) continue;
-    if (settings.carryForward) {
+    if (settings.carryForward && (!rotation.length || s.programContext)) {
       s.date = null;
       s.status = "waiting";
       queue.push(s);
@@ -399,6 +529,9 @@ export function applyWeeklyPlan(
   restDays: number[],
   carryForward: boolean,
   now = new Date(),
+  rotationStartRoutineId = planningFor(state, now).rotationStartRoutineId ??
+    null,
+  restartAfterBreak = state.planning?.restartAfterBreak ?? false,
 ): AppState {
   const today = localDate(now),
     old = buildPlan(state, undefined, now);
@@ -435,6 +568,9 @@ export function applyWeeklyPlan(
     planning: {
       restDays: [...new Set(restDays)],
       carryForward,
+      ...(rotationStartRoutineId && ids.has(rotationStartRoutineId)
+        ? { rotationStartRoutineId, restartAfterBreak }
+        : { rotationStartRoutineId: null }),
       startsOn: today,
       exceptions,
     },

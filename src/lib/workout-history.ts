@@ -108,12 +108,14 @@ export function saveWorkoutEdit(
     !draft.exercises.length ||
     draft.exercises.some((e) =>
       e.sets.some((s) =>
-        e.tracking === "cardio" ? (s.duration ?? 0) <= 0 : s.reps <= 0,
+        e.tracking === "cardio"
+          ? (s.duration ?? 0) <= 0
+          : s.reps <= 0 || s.entered?.weight === false,
       ),
     )
   )
     throw new Error(
-      "Every entry needs actual reps or cardio time. Remove unused rows.",
+      "Enter the weight and reps, or the time for each interval. Remove unused rows.",
     );
   const sameTime =
     draft.performedOn === localDate(original.completedAt) &&

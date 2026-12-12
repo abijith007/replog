@@ -1,3 +1,4 @@
+import { pairedTrend } from "../src/lib/paired-trend";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { initialState, EXERCISES } from "../src/lib/exercises";
 import type { Workout } from "../src/lib/model";
@@ -50,6 +51,23 @@ const weight = (date: string, value: number) => ({
 });
 afterEach(() => vi.useRealTimers());
 describe("overall strength and weight", () => {
+  it("keeps chart baselines stable while exploring dates and skips stale weight comparisons", () => {
+    const state = initialState();
+    state.workouts = [
+      session("2026-10-01", { bench: 50 }),
+      session("2026-10-04", { bench: 55 }),
+      session("2026-10-20", { bench: 55 }),
+    ];
+    state.measurements = [weight("2026-10-01",80), weight("2026-10-04",78)];
+    const series = overallBodyweightStrength(state, EXERCISES, 84, now);
+    const selected = pairedTrend(series, "2026-10-04");
+    expect(selected.lines).toEqual(pairedTrend(series).lines);
+    expect(selected.strengthChange).toBeCloseTo(10);
+    expect(selected.weightChange).toBeCloseTo(-2.5);
+    expect(selected.relative).toBeCloseTo((1.1 / 0.975 - 1) * 100);
+    expect(pairedTrend(series).relative).toBeNull();
+    expect(pairedTrend(series, "2026-10-01").lifts).toEqual([]);
+  });
   it("uses one strength-set rule across charts and comparisons while keeping drop-set work", () => {
     const state = initialState();
     state.workouts = [

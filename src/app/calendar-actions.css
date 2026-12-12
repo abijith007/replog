@@ -116,3 +116,76 @@
     font-size: 16px;
   }
 }
+.rotation-plan-setting {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin-block: 14px;
+}
+.rotation-plan-setting > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.rotation-plan-setting > select {
+  width: 100%;
+  min-width: 0;
+}
+.rotation-plan-setting > small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+.weekly-plan-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  background: var(--theme-raised);
+}
+.weekly-plan-modes button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.weekly-plan-modes button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+}
+.rotation-upcoming {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.rotation-upcoming > li {
+  display: grid;
+  grid-template-columns: minmax(70px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 43px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.rotation-upcoming > li span, .rotation-upcoming > li small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.rotation-upcoming > li:first-child span {
+  color: var(--accent-ink, var(--ink));
+  font-weight: 600;
+}
+.weekly-plan-days > summary {
+  min-height: 44px;
+  padding-block: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.weekly-plan-dialog .modal-actions { margin-top: 12px; }

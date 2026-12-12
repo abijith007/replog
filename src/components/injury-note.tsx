@@ -115,6 +115,7 @@ export function InjuryNote({
       </strong>
       {value.notes && <p>{value.notes}</p>}
       <small>
+        {value.recoveredOn && <>Recovery recorded {value.recoveredOn}. </>}
         {value.excludeFromPerformance
           ? "Excluded from strength trends, records and progression targets. Actual work remains logged."
           : "Included in comparisons by your choice."}

@@ -1,4 +1,6 @@
-import type { Draft } from "./model";
+import type { Draft, Exercise } from "./model";
+import { EXERCISES } from "./exercises";
+import { exercisePriority } from "./routine-priority";
 
 export function estimatedWorkoutMinutes(draft: Draft) {
   return Math.ceil(
@@ -18,8 +20,12 @@ export function estimatedWorkoutMinutes(draft: Draft) {
   );
 }
 
-/** Preserve every entered/completed row and keep the first two movements as the session's anchors. */
-export function shortWorkout(draft: Draft, minutes: 30 | 45): Draft {
+/** Preserve entered work and essential movements; trim optional work first. */
+export function shortWorkout(
+  draft: Draft,
+  minutes: 30 | 45,
+  exercises: Exercise[] = EXERCISES,
+): Draft {
   const result = structuredClone(draft);
   const entered = (row: Draft["exercises"][number]["sets"][number]) =>
     row.done ||
@@ -29,9 +35,18 @@ export function shortWorkout(draft: Draft, minutes: 30 | 45): Draft {
         row.weight > 0 ||
         (row.duration ?? 0) > 0 ||
         (row.distance ?? 0) > 0));
-  for (const index of [...result.exercises.keys()].reverse()) {
+  const essential = (index: number) =>
+    exercisePriority(
+      result.exercises[index].target ?? {},
+      exercises.find((e) => e.id === result.exercises[index].exerciseId),
+      index,
+    ) === "essential";
+  const order = [...result.exercises.keys()]
+    .reverse()
+    .sort((a, b) => Number(essential(a)) - Number(essential(b)));
+  for (const index of order) {
     const exercise = result.exercises[index];
-    const minimum = index < 2 ? Math.min(2, exercise.sets.length) : 1;
+    const minimum = essential(index) ? Math.min(2, exercise.sets.length) : 1;
     while (
       estimatedWorkoutMinutes(result) > minutes &&
       exercise.sets.length > minimum
@@ -43,10 +58,13 @@ export function shortWorkout(draft: Draft, minutes: 30 | 45): Draft {
   }
   for (
     let index = result.exercises.length - 1;
-    index >= 2 && estimatedWorkoutMinutes(result) > minutes;
+    index >= 0 && estimatedWorkoutMinutes(result) > minutes;
     index--
   ) {
-    if (result.exercises[index].sets.every((row) => !entered(row)))
+    if (
+      !essential(index) &&
+      result.exercises[index].sets.every((row) => !entered(row))
+    )
       result.exercises.splice(index, 1);
   }
   for (const exercise of result.exercises)

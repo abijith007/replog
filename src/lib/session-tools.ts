@@ -205,6 +205,10 @@ export function commitEnteredSet(
         ? !!entered.duration
         : entered.weight && entered.reps)
     : row.done;
+  const recordedAt =
+    auto && done
+      ? Math.max(now, ...exercise.sets.map((set) => (set.recordedAt ?? -1) + 1))
+      : row.recordedAt;
   const next = {
     ...draft,
     exercises: draft.exercises.map((e) =>
@@ -221,13 +225,36 @@ export function commitEnteredSet(
                 }
               : {}),
             sets: e.sets.map((s) =>
-              s.id === setId ? { ...s, entered, done } : s,
+              s.id === setId
+                ? {
+                    ...s,
+                    entered,
+                    done,
+                    ...(recordedAt === undefined ? {} : { recordedAt }),
+                  }
+                : s,
             ),
           }
         : e,
     ),
   };
-  next.restEndsAt = 0;
+  const rest = exercise.target?.rest ?? defaultRest;
+  const startRest =
+    draft.autoRest &&
+    auto &&
+    done &&
+    !row.done &&
+    row.kind !== "warmup" &&
+    exercise.tracking !== "cardio" &&
+    !isTimedHold(exercise) &&
+    rest > 0 &&
+    !supersetNext(next, exercise, exercise.sets.indexOf(row)) &&
+    next.exercises.some((entry) => entry.sets.some((set) => !set.done));
+  next.restEndsAt = startRest
+    ? now + rest * 1000
+    : draft.autoRest
+      ? (draft.restEndsAt ?? 0)
+      : 0;
   next.pausedRest = 0;
   return next;
 }
@@ -239,6 +266,7 @@ export function resetEntry(set: SetEntry): SetEntry {
     ...(set.duration !== undefined ? { duration: 0 } : {}),
     ...(set.distance !== undefined ? { distance: 0 } : {}),
     done: false,
+    recordedAt: undefined,
     rpe: null,
     entered: { weight: false, reps: false },
   };
@@ -247,7 +275,7 @@ export function resetEntry(set: SetEntry): SetEntry {
 export function readyWorkoutDraft(draft: Draft): Draft {
   return {
     ...draft,
-    restEndsAt: 0,
+    restEndsAt: draft.autoRest ? (draft.restEndsAt ?? 0) : 0,
     pausedRest: 0,
     exercises: draft.exercises.map((exercise) => ({
       ...exercise,

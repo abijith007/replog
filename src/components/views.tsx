@@ -1,12 +1,19 @@
 "use client";
 import { performanceEligible } from "@/lib/workout-context";
 import ExerciseVisual from "./exercise-visual";
+import { exercisePriority } from "@/lib/routine-priority";
 import type { User } from "./auth-screen";
 import HistorySessionRow from "./history-session-row";
 import SearchField from "./search-field";
 import BodyweightStrength from "./bodyweight-strength";
 import type { TrainingPeriod } from "@/lib/training-overview";
 import TrainingAnalytics from "./training-analytics";
+import WeeklySetPlan from "./weekly-set-plan";
+import ProgressOverview from "./progress-overview";
+import PairedTrend from "./paired-trend";
+import { planningFor, nextPlannedSession, rotationOrder } from "@/lib/planning";
+import WorkCapacity from "./exercise-performance";
+import { sessionPerformance } from "@/lib/session-performance";
 import { qualifiesForStrength } from "@/lib/strength-sets";
 import ProgressFocus from "./progress-focus";
 import { exerciseLoadLabel, exerciseLoadConvention } from "@/lib/exercise-load";
@@ -14,7 +21,7 @@ import { repRangeBests } from "@/lib/rep-range-bests";
 import RepRangeBestCards from "./rep-range-bests";
 import MachineSetupEditor, { MachineSetupSummary } from "./machine-setup";
 import { supportsMachineSetup } from "@/lib/machine-setups";
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useId } from "react";
 import { useViewState } from "./view-memory";
 import {
   ArrowRight,
@@ -38,6 +45,7 @@ import {
   Repeat2,
   Share2,
   Upload,
+  X,
 } from "lucide-react";
 import { getReportUnit, unitLabel, toDisplayDistance } from "@/lib/units";
 import type { AppState, Exercise, Routine, Workout } from "@/lib/model";
@@ -51,13 +59,20 @@ import {
   weekStart,
 } from "@/lib/training";
 import { Chart, Empty, Modal, num, SectionTitle } from "./ui";
-import { matchesExercise } from "@/lib/exercise-search";
+import {
+  matchesExercise,
+  exerciseSearchRank,
+  exerciseSearchMatch,
+} from "@/lib/exercise-search";
+import { useWorkoutPosition } from "./use-workout-position";
+import { workoutResumeSummary } from "@/lib/workout-resume";
 import { FIVE_DAY_SPLIT } from "@/lib/flexible-routines";
-import { muscleGroups } from "@/lib/model";
+import { equipmentTypes, muscleGroups } from "@/lib/model";
 import { records, weeklyVolumes } from "./dashboard";
 import TrainingGoals from "./training-goals";
 import { StepsCard } from "./daily-steps";
 import Pagination from "./pagination";
+import { TrainingCalendar } from "./training-calendar";
 export function RoutinesView({
   state: s,
   exercises,
@@ -73,6 +88,8 @@ export function RoutinesView({
   onEmpty,
   onLog,
   onExercises,
+  onPlan,
+  onPlanDay,
   onHistory,
   onShort,
 }: {
@@ -82,6 +99,8 @@ export function RoutinesView({
   onEmpty: () => void;
   onLog: () => void;
   onExercises: () => void;
+  onPlan: () => void;
+  onPlanDay: (date: string) => void;
   onHistory: (id: string) => void;
   onShort: (id: string) => void;
   edit: (r?: Routine) => void;
@@ -94,96 +113,107 @@ export function RoutinesView({
   onImport: (file: File) => void;
 }) {
   const importFile = useRef<HTMLInputElement>(null);
+  const cursor = useWorkoutPosition(s.draft);
+  const resume = workoutResumeSummary(s.draft, exercises, cursor.position);
   const [tools, setTools] = useState(false);
+  const order = rotationOrder(s.routines, planningFor(s));
+  const pos = Math.max(
+    0,
+    order.findIndex((r) => r.id === nextPlannedSession(s)?.routine.id),
+  );
+  const queue = order.slice(pos).concat(order.slice(0, pos));
   const routineCard = (r: Routine) => (
     <article className="card routine-card" key={r.id}>
       <div className="routine-content">
-        <div className="routine-card-heading">
-          <h2 title={r.name}>{r.name}</h2>
-        </div>
-        <div className="routine-days">
-          {r.days.length ? (
-            [...r.days]
-              .sort((a, b) => a - b)
-              .map((d) => (
-                <span key={d}>
-                  {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][d]}
-                </span>
-              ))
-          ) : (
-            <span>FLEXIBLE SCHEDULE</span>
-          )}
-          <small>
-            {r.exercises.reduce((n, x) => n + x.sets, 0)} working sets
-          </small>
-        </div>
-        <p className="routine-lineup-preview">
-          {r.exercises.length
-            ? r.exercises
-                .map(
-                  (e) =>
-                    exercises.find((x) => x.id === e.exerciseId)?.name ??
-                    "Saved exercise",
-                )
-                .join(" · ")
-            : "Add your usual exercises with Edit, or choose them when you start."}
-        </p>
-        <div className="routine-primary-actions">
-          <button
-            className="btn secondary routine-start"
-            aria-label="Start routine"
-            onClick={() => start(r.id)}
-          >
-            <Play size={14} fill="currentColor" />
-            Start
-          </button>
-          <button
-            className="btn secondary"
-            aria-label={`Edit ${r.name}`}
-            onClick={() => edit(r)}
-          >
-            <Pencil size={14} />
-            Edit
-          </button>
-        </div>
-        {r.exercises.length > 0 && (
-          <details className="routine-lineup">
-            <summary>
-              View all {r.exercises.length} exercises <ChevronRight size={16} />
-            </summary>
-            <div className="routine-preview">
-              {!r.exercises.length && (
-                <p className="routine-empty-hint">
-                  Choose your exercises when you start, or add your usual lineup
-                  with Edit.
-                </p>
-              )}
-              {r.exercises.map((e) => (
-                <div key={e.exerciseId}>
-                  <span>
-                    {exercises.find((x) => x.id === e.exerciseId)?.name}
-                  </span>
-                  <b>
-                    {exercises.find((x) => x.id === e.exerciseId)?.tracking ===
-                    "cardio"
-                      ? e.duration
-                        ? `${num(e.duration / 60)} min target`
-                        : "Time & distance"
-                      : e.duration
-                        ? `${e.sets} holds · ${e.duration} sec`
-                        : `${e.sets} × ${e.repMin}–${e.repMax}`}
-                  </b>
-                </div>
-              ))}
-            </div>
-          </details>
-        )}
         <details className="routine-options">
           <summary>
-            <MoreHorizontal size={16} aria-hidden="true" />
-            More options
+            <h2 className="routine-card-title" aria-label={r.name}>
+              <span className="routine-title-line">
+                <ChevronRight size={15} aria-hidden="true" />
+                <span>{r.name}</span>
+              </span>
+              <span className="routine-card-meta">
+                {queue.includes(r)
+                  ? queue[0] === r
+                    ? "Up next"
+                    : "In rotation"
+                  : r.days.length
+                    ? [...r.days]
+                        .sort((a, b) => a - b)
+                        .map(
+                          (day) =>
+                            ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][
+                              day
+                            ],
+                        )
+                        .join(", ")
+                    : "Flexible"}
+                {" · "}
+                {r.exercises.length}{" "}
+                {r.exercises.length === 1 ? "exercise" : "exercises"}
+              </span>
+              {r.exercises.length > 0 && (
+                <span className="routine-lineup-preview">
+                  <span className="routine-preview-names">
+                    {r.exercises
+                      .slice(0, 3)
+                      .map(
+                        (entry) =>
+                          exercises.find(
+                            (exercise) => exercise.id === entry.exerciseId,
+                          )?.name ?? "Saved exercise",
+                      )
+                      .join(" · ")}
+                  </span>
+                  {r.exercises.length > 3 && (
+                    <span className="routine-more-count">
+                      +{r.exercises.length - 3} more
+                    </span>
+                  )}
+                </span>
+              )}
+            </h2>
           </summary>
+          {r.exercises.length > 0 && (
+            <div className="routine-preview">
+              {r.exercises.map((entry, index) => {
+                const exercise = exercises.find(
+                  (item) => item.id === entry.exerciseId,
+                );
+                return (
+                  <div key={entry.exerciseId}>
+                    <span>
+                      {exercise?.name ?? "Saved exercise"}
+                      <small className="routine-priority">
+                        {exercisePriority(entry, exercise, index) ===
+                        "essential"
+                          ? "Essential"
+                          : "Optional"}
+                      </small>
+                    </span>
+                    <b>
+                      {exercise?.tracking === "cardio"
+                        ? entry.duration
+                          ? `${num(entry.duration / 60)} min target`
+                          : "Time & distance"
+                        : entry.duration
+                          ? `${entry.sets} holds · ${entry.duration} sec`
+                          : `${entry.sets} × ${entry.repMin}–${entry.repMax}`}
+                    </b>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {r.description && <p>{r.description}</p>}
           <div className="routine-secondary-tools">
+            <button
+              className="text-btn routine-edit"
+              aria-label={`Edit ${r.name}`}
+              onClick={() => edit(r)}
+            >
+              <Pencil size={14} /> Edit routine
+            </button>
             {r.exercises.length > 0 && (
               <button className="text-btn" onClick={() => onShort(r.id)}>
                 <Clock3 size={15} /> Short workout
@@ -193,7 +223,6 @@ export function RoutinesView({
               Version history
             </button>
           </div>
-          <p>{r.description || "Your next workout starts here."}</p>
           <button
             className="routine-variations-link"
             onClick={() => onVariations(r.id)}
@@ -210,10 +239,8 @@ export function RoutinesView({
               aria-label={`Delete ${r.name}`}
               onClick={() => remove(r)}
             >
-              <Trash2 size={14} />
-              Delete
+              <Trash2 size={14} /> Delete
             </button>
-
             <button
               className="icon-btn"
               aria-label={`Share ${r.name}`}
@@ -230,6 +257,13 @@ export function RoutinesView({
             </button>
           </div>
         </details>
+        <button
+          className="btn primary routine-start"
+          aria-label="Start routine"
+          onClick={() => start(r.id)}
+        >
+          <Play size={14} fill="currentColor" /> Start
+        </button>
       </div>
     </article>
   );
@@ -288,14 +322,31 @@ export function RoutinesView({
           </span>
         </button>
       </div>
+      {resume && (
+        <p
+          className="workout-resume-context"
+          aria-label="Workout resume position"
+        >
+          {s.draft!.name} · {resume.label} · {resume.completed}/{resume.total}{" "}
+          sets logged
+        </p>
+      )}
       <div className="workout-hub-library">
         <strong>
           My routines <span>{s.routines.length}</span>
         </strong>
-        <button className="text-btn" onClick={onExercises}>
-          Exercise library
-          <ArrowRight size={14} />
-        </button>
+        <div className="workout-library-links">
+          <button
+            className="text-btn"
+            aria-label="Training plan"
+            onClick={onPlan}
+          >
+            <CalendarDays size={14} aria-hidden="true" /> Plan
+          </button>
+          <button className="text-btn" onClick={onExercises}>
+            Exercise library <ArrowRight size={14} aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <input
         ref={importFile}
@@ -350,25 +401,61 @@ export function RoutinesView({
           </div>
         </Modal>
       )}
-      <div className="routine-grid">
-        {(s.routines.some((r) => r.days.length)
-          ? s.routines.filter((r) => r.days.length)
-          : s.routines
-        ).map(routineCard)}
+      <div className="workout-hub-grid">
+        <div className="workout-hub-routine-list">
+          <div className="routine-grid">
+            {(queue.length
+              ? queue
+              : s.routines.some((r) => r.days.length)
+                ? s.routines.filter((r) => r.days.length)
+                : s.routines
+            ).map(routineCard)}
+          </div>
+          {s.routines.some((r) => r.days.length) &&
+            s.routines.some((r) => !r.days.length) && (
+              <details className="routine-library">
+                <summary>
+                  Other routines{" "}
+                  <span>{s.routines.filter((r) => !r.days.length).length}</span>
+                </summary>
+                <p>Unscheduled routines.</p>
+                <div className="routine-grid">
+                  {s.routines.filter((r) => !r.days.length).map(routineCard)}
+                </div>
+              </details>
+            )}
+        </div>
+        <aside className="workout-hub-plan" aria-label="Training plan">
+          {queue.length ? (
+            <section className="card pt-rotation">
+              <div className="pt-head">
+                <strong>Routine order</strong>
+                <button className="text-btn" onClick={onPlan}>
+                  Edit plan
+                </button>
+              </div>
+              {queue.map((r, i) => (
+                <button key={r.id} onClick={() => edit(r)}>
+                  <span>{i + 1}</span>
+                  <b>{r.name}</b>
+                  <small>
+                    {i ? r.exercises.length + " exercises" : "Up next"}
+                  </small>
+                  <ChevronRight size={15} />
+                </button>
+              ))}
+            </section>
+          ) : (
+            <TrainingCalendar
+              state={s}
+              day={onPlanDay}
+              onEdit={onPlan}
+              compact
+              vertical
+            />
+          )}
+        </aside>
       </div>
-      {s.routines.some((r) => r.days.length) &&
-        s.routines.some((r) => !r.days.length) && (
-          <details className="routine-library">
-            <summary>
-              Other routines{" "}
-              <span>{s.routines.filter((r) => !r.days.length).length}</span>
-            </summary>
-            <p>Unscheduled routines.</p>
-            <div className="routine-grid">
-              {s.routines.filter((r) => !r.days.length).map(routineCard)}
-            </div>
-          </details>
-        )}
     </>
   );
 }
@@ -376,11 +463,15 @@ export function ExercisesView({
   exercises,
   detail,
   create,
+  gymEquipment,
+  recentIds,
   pageSize = 12,
 }: {
   exercises: Exercise[];
   detail: (e: Exercise) => void;
   create: () => void;
+  gymEquipment?: Exercise["equipment"][];
+  recentIds: string[];
   pageSize?: number;
 }) {
   const [q, setQ] = useViewState("library-query", ""),
@@ -390,20 +481,44 @@ export function ExercisesView({
       "library-equipment",
       "All equipment",
     );
-  const filtered = exercises.filter(
-    (e) =>
-      matchesExercise(e, q) &&
-      (muscle === "All muscles" || e.muscle === muscle) &&
-      (equipment === "All equipment" || e.equipment === equipment),
-  );
+  const [myGym, setMyGym] = useViewState("library-my-gym", false);
+  const [recentOnly, setRecentOnly] = useViewState("library-recent", false);
+  const byRecency = new Map(recentIds.map((id, index) => [id, index]));
+  const gymFiltered = myGym && gymEquipment !== undefined;
+  const recentFiltered = recentOnly && recentIds.length > 0;
+  function clearFilters() {
+    setQ("");
+    setMuscle("All muscles");
+    setEquipment("All equipment");
+    setMyGym(false);
+    setRecentOnly(false);
+    setPageIndex(0);
+  }
+  const filtered = exercises
+    .filter(
+      (e) =>
+        matchesExercise(e, q) &&
+        (muscle === "All muscles" || e.muscle === muscle) &&
+        (equipment === "All equipment" || e.equipment === equipment) &&
+        (!gymFiltered ||
+          e.equipment === "Bodyweight" ||
+          e.equipment === "None" ||
+          gymEquipment.includes(e.equipment)) &&
+        (!recentFiltered || byRecency.has(e.id)),
+    )
+    .sort(
+      (a, b) =>
+        exerciseSearchRank(a, q) - exerciseSearchRank(b, q) ||
+        (recentFiltered ? byRecency.get(a.id)! - byRecency.get(b.id)! : 0),
+    );
   const list = useRef<HTMLDivElement>(null);
   const page = Math.min(
     pageIndex,
     Math.max(0, Math.ceil(filtered.length / pageSize) - 1),
   );
   return (
-    <>
-      <div className="intro-row">
+    <div className="exercise-library">
+      <div className="intro-row exercise-library-heading">
         <div>
           <h1>
             Exercises<span className="green-dot">.</span>
@@ -414,7 +529,7 @@ export function ExercisesView({
           Custom exercise
         </button>
       </div>
-      <div className="filter-row exercise-filters">
+      <div className="filter-row exercise-filters exercise-library-search">
         <SearchField
           label="Search movements"
           placeholder="Search movements…"
@@ -444,22 +559,85 @@ export function ExercisesView({
             setPageIndex(0);
           }}
         >
-          {[
-            "All equipment",
-            "Barbell",
-            "Dumbbell",
-            "Cable",
-            "Machine",
-            "Bodyweight",
-            "Kettlebell",
-          ].map((m) => (
+          {["All equipment", ...equipmentTypes].map((m) => (
             <option key={m}>{m}</option>
           ))}
         </select>
       </div>
-      <div className="list-label">
-        {filtered.length} MOVEMENTS <span>SELECT AN EXERCISE TO EXPLORE</span>
+      <div className="exercise-library-scope">
+        {gymEquipment && (
+          <button
+            type="button"
+            className="text-btn library-scope-button"
+            aria-pressed={gymFiltered}
+            onClick={() => {
+              setMyGym(!myGym);
+              setPageIndex(0);
+            }}
+          >
+            My gym
+          </button>
+        )}
+        {recentIds.length > 0 && (
+          <button
+            type="button"
+            className="text-btn library-scope-button"
+            aria-pressed={recentFiltered}
+            onClick={() => {
+              setRecentOnly(!recentOnly);
+              setPageIndex(0);
+            }}
+          >
+            Recently used
+          </button>
+        )}
+        <span role="status">
+          {filtered.length} {filtered.length === 1 ? "exercise" : "exercises"}
+        </span>
       </div>
+      {(q.trim() ||
+        muscle !== "All muscles" ||
+        equipment !== "All equipment") && (
+        <div
+          className="active-exercise-filters"
+          role="group"
+          aria-label="Active exercise filters"
+        >
+          {[
+            ...(q.trim()
+              ? [{ label: `Search: ${q.trim()}`, clear: () => setQ("") }]
+              : []),
+            ...(muscle !== "All muscles"
+              ? [{ label: muscle, clear: () => setMuscle("All muscles") }]
+              : []),
+            ...(equipment !== "All equipment"
+              ? [
+                  {
+                    label: equipment,
+                    clear: () => setEquipment("All equipment"),
+                  },
+                ]
+              : []),
+          ].map((filter) => (
+            <button
+              key={filter.label}
+              className="filter-chip"
+              type="button"
+              aria-label={`Remove filter: ${filter.label}`}
+              onClick={() => {
+                filter.clear();
+                setPageIndex(0);
+              }}
+            >
+              <span>{filter.label}</span>
+              <X size={13} />
+            </button>
+          ))}
+          <button className="text-btn" type="button" onClick={clearFilters}>
+            Clear all
+          </button>
+        </div>
+      )}
       <div className="exercise-grid" ref={list}>
         {filtered.slice(page * pageSize, (page + 1) * pageSize).map((e) => (
           <button
@@ -476,6 +654,13 @@ export function ExercisesView({
                 {e.muscle} <i>·</i> {e.equipment}
               </p>
               {e.custom && <small className="custom-tag">CUSTOM</small>}
+              {q.trim() && exerciseSearchMatch(e, q) !== "exact" && (
+                <small className="exercise-search-hint">
+                  {exerciseSearchMatch(e, q) === "close"
+                    ? "Close name match"
+                    : "Common name match"}
+                </small>
+              )}
             </div>
             <ArrowUpRight size={17} />
           </button>
@@ -496,407 +681,32 @@ export function ExercisesView({
           title="Let’s try a different movement"
           text="Adjust your search or filters, or create a custom exercise."
           action={
-            <button
-              className="btn secondary"
-              onClick={() => {
-                setQ("");
-                setMuscle("All muscles");
-                setEquipment("All equipment");
-                setPageIndex(0);
-              }}
-            >
+            <button className="btn secondary" onClick={clearFilters}>
               Reset exercise filters
             </button>
           }
         />
       )}
-    </>
+    </div>
   );
 }
-export function HistoryView({
-  state: s,
-  user,
-  exercises,
-  detail,
-  start,
-  onLog,
-  onImport,
-  onDeleted,
-  onResumeEdit,
-  onStepHistory,
-  pageSize = 8,
-  showCalendar = false,
-  onCalendarShown,
-}: {
-  state: AppState;
-  user: User;
-  exercises: Exercise[];
-  detail: (w: Workout) => void;
-  start: () => void;
-  onLog: (date?: string) => void;
-  onDeleted: () => void;
-  onResumeEdit: () => void;
-  onStepHistory: () => void;
-  onImport: () => void;
-  pageSize?: number;
-  showCalendar?: boolean;
-  onCalendarShown?: () => void;
-}) {
-  const [q, setQ] = useViewState("history-query", ""),
-    [pageIndex, setPageIndex] = useViewState("history-page", 0),
-    [month, setMonth] = useViewState("history-month", () =>
-      localDate().slice(0, 7),
-    ),
-    [calendar, setCalendar] = useViewState(
-      "history-calendar",
-      localDate().slice(0, 7),
-    ),
-    [more, setMore] = useState(false);
-  const [calendarOpen, setCalendarOpen] = useViewState(
-    "history-calendar-open",
-    showCalendar || pageSize > 5,
-  );
-  const secondaryAction = (action: () => void) => {
-    setMore(false);
-    action();
-  };
-  const secondaryActions = (
-    <>
-      {s.historyEdit && (
-        <button
-          className="btn secondary"
-          onClick={() => secondaryAction(onResumeEdit)}
-        >
-          Resume workout edit
-        </button>
-      )}
-      <button className="btn secondary" onClick={() => secondaryAction(start)}>
-        <Play size={16} />
-        Start live
-      </button>
-      <button
-        className="btn secondary"
-        onClick={() => secondaryAction(onImport)}
-      >
-        <Upload size={16} />
-        Import history
-      </button>
-      {!!s.deletedWorkouts?.length && (
-        <button
-          className="btn secondary"
-          onClick={() => secondaryAction(onDeleted)}
-        >
-          Recently deleted ({s.deletedWorkouts.length})
-        </button>
-      )}
-    </>
-  );
-  const filtered = [...s.workouts]
-    .filter(
-      (w) =>
-        [w.name, w.injury?.area ?? "", w.injury?.notes ?? ""]
-          .join(" ")
-          .toLowerCase()
-          .includes(q.toLowerCase()) &&
-        (!month || localDate(w.startedAt).startsWith(month)),
-    )
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-  const list = useRef<HTMLDivElement>(null);
-  const calendarRef = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    if (showCalendar) {
-      setCalendarOpen(true);
-      calendarRef.current?.scrollIntoView({
-        block: "start",
-        behavior: "instant",
-      });
-      onCalendarShown?.();
-    }
-  }, [showCalendar]);
-  const page = Math.min(
-    pageIndex,
-    Math.max(0, Math.ceil(filtered.length / pageSize) - 1),
-  );
-  const first = new Date(calendar + "-01T12:00:00");
-  const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const dayGroups = new Map<string, Workout[]>();
-  for (const workout of filtered.slice(
-    page * pageSize,
-    (page + 1) * pageSize,
-  )) {
-    const date = localDate(workout.startedAt);
-    dayGroups.set(date, [...(dayGroups.get(date) ?? []), workout]);
-  }
-  return (
-    <>
-      <div className="intro-row history-intro">
-        <div>
-          <h1>
-            <span className="history-desktop-only">
-              History<span className="green-dot">.</span>
-            </span>
-            <span className="history-mobile-only">History</span>
-          </h1>
-        </div>
-        <div className="history-actions">
-          <div className="history-secondary-actions history-desktop-only">
-            {secondaryActions}
-            <button className="btn secondary" onClick={onStepHistory}>
-              <Footprints size={16} />
-              Step history
-            </button>
-          </div>
-          <button
-            className="btn primary history-log-button"
-            aria-label="Log completed workout"
-            onClick={() => onLog()}
-          >
-            <Plus size={17} />
-            <span className="history-desktop-only">Log completed workout</span>
-            <span className="history-mobile-only">Log completed</span>
-          </button>
-          <button
-            className="btn secondary history-mobile-only history-more-button"
-            aria-label="More history actions"
-            aria-haspopup="dialog"
-            aria-expanded={more}
-            onClick={() => setMore(true)}
-          >
-            <MoreHorizontal size={20} />
-          </button>
-        </div>
-      </div>
-      {more && (
-        <Modal
-          title="History actions"
-          className="history-actions-modal"
-          onClose={() => setMore(false)}
-        >
-          <div className="history-menu-actions">
-            {secondaryActions}
-            <button
-              className="btn secondary"
-              onClick={() =>
-                secondaryAction(() => {
-                  setMonth(month ? "" : localDate().slice(0, 7));
-                  setPageIndex(0);
-                })
-              }
-            >
-              <CalendarDays size={16} />
-              {month ? "All months" : "This month"}
-            </button>
-          </div>
-        </Modal>
-      )}
-      <div className="history-layout">
-        <div>
-          <div className="filter-row history-filters">
-            <SearchField
-              label="Search workout history"
-              placeholder="Find a session…"
-              value={q}
-              onChange={(value) => {
-                setQ(value);
-                setPageIndex(0);
-              }}
-            />
-            <div className="history-period-controls">
-              <input
-                type="month"
-                aria-label="Filter workouts by month"
-                value={month}
-                onChange={(e) => {
-                  setMonth(e.target.value);
-                  setPageIndex(0);
-                }}
-              />
-              {month && (
-                <button
-                  className="text-btn history-desktop-only"
-                  onClick={() => {
-                    setMonth("");
-                    setPageIndex(0);
-                  }}
-                >
-                  All months
-                </button>
-              )}
-              <button
-                className="btn secondary history-mobile-only history-steps-button"
-                onClick={onStepHistory}
-              >
-                <Footprints size={16} />
-                Step history
-              </button>
-            </div>
-          </div>
-          <div className="history-list" ref={list}>
-            {[...dayGroups].map(([date, sessions]) => {
-              const total = filtered.filter(
-                (workout) => localDate(workout.startedAt) === date,
-              ).length;
-              const label = new Date(date + "T12:00:00").toLocaleDateString(
-                undefined,
-                {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                },
-              );
-              return (
-                <section
-                  key={date}
-                  className="history-day-group"
-                  aria-label={label}
-                >
-                  <div className="history-day-heading">
-                    <h3>
-                      <time dateTime={date}>
-                        {date === localDate() ? "Today" : label}
-                      </time>
-                    </h3>
-                    <small>
-                      {sessions.length === total
-                        ? total
-                        : `${sessions.length} of ${total}`}{" "}
-                      {total === 1 ? "session" : "sessions"}
-                    </small>
-                  </div>
-                  {sessions.map((workout) => (
-                    <HistorySessionRow
-                      key={workout.id}
-                      workout={workout}
-                      state={s}
-                      onOpen={() => detail(workout)}
-                    />
-                  ))}
-                </section>
-              );
-            })}
-          </div>
-          <Pagination
-            page={page}
-            size={pageSize}
-            total={filtered.length}
-            label="Workout history pages"
-            onPage={(next) => {
-              setPageIndex(next);
-              list.current?.scrollIntoView({
-                block: "start",
-                behavior: "instant",
-              });
-            }}
-          />
-          {!filtered.length && (
-            <Empty
-              title={
-                s.workouts.length ? "No matching sessions" : "The first of many"
-              }
-              text={
-                s.workouts.length
-                  ? "Try another search or month."
-                  : "Log a completed session or start a live workout to build your history."
-              }
-              action={
-                s.workouts.length ? (
-                  <button
-                    className="btn secondary"
-                    onClick={() => {
-                      setQ("");
-                      setMonth("");
-                      setPageIndex(0);
-                    }}
-                  >
-                    Show all workouts
-                  </button>
-                ) : undefined
-              }
-            />
-          )}
-        </div>
-        <details
-          ref={calendarRef}
-          className="history-calendar"
-          open={calendarOpen}
-          onToggle={(event) => setCalendarOpen(event.currentTarget.open)}
-        >
-          <summary>Calendar</summary>
-          <aside className="card calendar-card">
-            <div className="card-heading">
-              <h3>Consistency counts</h3>
-              <CalendarDays size={17} />
-            </div>
-            <label className="calendar-month">
-              <input
-                type="month"
-                aria-label="Calendar month"
-                value={calendar}
-                onChange={(e) => {
-                  if (e.target.value) setCalendar(e.target.value);
-                }}
-              />
-            </label>
-            <div className="calendar-grid">
-              {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-                <span className="calendar-label" key={i}>
-                  {d}
-                </span>
-              ))}
-              {Array.from({ length: first.getDay() }, (_, i) => (
-                <span key={"b" + i} />
-              ))}
-              {Array.from({ length: days }, (_, i) => {
-                const date = calendar + "-" + String(i + 1).padStart(2, "0");
-                const ws = s.workouts.filter(
-                  (w) => localDate(w.startedAt) === date,
-                );
-                return (
-                  <button
-                    key={i}
-                    className={
-                      (ws.length ? "trained " : "") +
-                      (date === localDate() ? "current" : "")
-                    }
-                    title={
-                      ws.length
-                        ? `${ws.length} workout(s)`
-                        : "No workout recorded"
-                    }
-                    onClick={() => {
-                      setMonth(calendar);
-                      if (ws.length) detail(ws[0]);
-                      else if (date <= localDate()) onLog(date);
-                    }}
-                  >
-                    {i + 1}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="fineprint">
-              <span className="mini-dot" /> Training day &nbsp; · &nbsp; Every
-              little bit adds up.
-            </p>
-          </aside>
-        </details>
-      </div>
-    </>
-  );
-}
+export { default as HistoryView } from "./history-view";
 export { default as WorkoutDetail } from "./workout-detail";
 export function ProgressView({
   state: s,
+  initialTab = "overview",
   exercises,
   onMeasurement,
   onGoals,
   onBodyProgress,
   onSteps,
   onInsights,
+  onWorkout,
 }: {
   state: AppState;
+  initialTab?: "overview" | "strength";
   onInsights: (period?: TrainingPeriod) => void;
+  onWorkout: (workout: Workout) => void;
   exercises: Exercise[];
   onMeasurement: (history?: boolean) => void;
   onGoals: (goals: NonNullable<AppState["goals"]>) => void;
@@ -907,6 +717,11 @@ export function ProgressView({
     "progress-period",
     28,
   );
+  const [tab, setTab] = useState<
+    "overview" | "strength" | "muscles" | "activity"
+  >(initialTab);
+  const tabId = useId();
+  const [workOpen, setWorkOpen] = useState(false);
   const logged = exercises.filter((e) =>
     s.workouts.some((w) => w.exercises.some((x) => x.exerciseId === e.id)),
   );
@@ -984,239 +799,385 @@ export function ProgressView({
   );
   return (
     <div className="progress-page">
-      <div className="intro-row progress-intro">
-        <div>
-          <h1>
-            <span className="progress-desktop-title">
-              Progress<span className="green-dot">.</span>
-            </span>
-            <span className="progress-mobile-title">Progress</span>
-          </h1>
+      <div className="progress-heading-row">
+        <div className="intro-row progress-intro">
+          <div>
+            <h1>
+              <span className="progress-desktop-title">
+                Progress<span className="green-dot">.</span>
+              </span>
+              <span className="progress-mobile-title">Progress</span>
+            </h1>
+          </div>
+          <div className="tool-actions">
+            <button
+              className="btn secondary progress-measurements"
+              aria-label="Measurements & photos"
+              title="Measurements & photos"
+              onClick={onBodyProgress}
+            >
+              <Ruler size={18} />
+              <span>Measurements & photos</span>
+            </button>
+          </div>
         </div>
-        <div className="tool-actions">
-          <button
-            className="btn secondary progress-measurements"
-            aria-label="Measurements & photos"
-            title="Measurements & photos"
-            onClick={onBodyProgress}
-          >
-            <Ruler size={18} />
-            <span>Measurements & photos</span>
-          </button>
-        </div>
-      </div>
-      <div className="progress-range">
-        <label htmlFor="progress-period">Progress & insights</label>
-        <select
-          id="progress-period"
-          aria-label="Training comparison period"
-          value={period}
-          onChange={(event) =>
-            setPeriod(Number(event.target.value) as TrainingPeriod)
-          }
+        <div
+          className="progress-range"
+          role="group"
+          aria-label="Progress controls"
         >
-          <option value={7}>Last 7 days</option>
-          <option value={28}>Last 4 weeks</option>
-          <option value={84}>Last 12 weeks</option>
-          <option value={365}>Last year</option>
-        </select>
+          {tab !== "strength" && (
+            <select
+              id="progress-period"
+              aria-label="Training comparison period"
+              value={period}
+              onChange={(event) =>
+                setPeriod(Number(event.target.value) as TrainingPeriod)
+              }
+            >
+              <option value={7}>Last 7 days</option>
+              <option value={28}>Last 4 weeks</option>
+              <option value={84}>Last 12 weeks</option>
+              <option value={365}>Last year</option>
+            </select>
+          )}
+          {
+            <button
+              className="btn primary progress-quick-weight"
+              onClick={() => onMeasurement()}
+            >
+              <Plus size={15} /> Log weight
+            </button>
+          }
+        </div>
       </div>
-      <BodyweightStrength
-        state={s}
-        exercises={exercises}
-        onLog={() => onMeasurement()}
-        onEntries={() => onMeasurement(true)}
-        onMeasures={onBodyProgress}
-        period={period}
-      />
-      <ProgressFocus
-        state={s}
-        exercises={exercises}
-        period={period}
-        onReview={() => onInsights(period)}
-      />
-      <TrainingAnalytics state={s} exercises={exercises} period={period} />
+      <div
+        className="progress-tabs"
+        role="tablist"
+        aria-label="Progress sections"
+      >
+        {(["overview", "strength", "muscles", "activity"] as const).map(
+          (name, index, tabs) => (
+            <button
+              key={name}
+              role="tab"
+              id={`${tabId}-${name}`}
+              aria-controls={`${tabId}-panel-${name}`}
+              aria-selected={tab === name}
+              tabIndex={tab === name ? 0 : -1}
+              onClick={() => setTab(name)}
+              onKeyDown={(event) => {
+                const next =
+                  event.key === "ArrowRight"
+                    ? (index + 1) % tabs.length
+                    : event.key === "ArrowLeft"
+                      ? (index + tabs.length - 1) % tabs.length
+                      : event.key === "Home"
+                        ? 0
+                        : event.key === "End"
+                          ? tabs.length - 1
+                          : null;
+                if (next === null) return;
+                event.preventDefault();
+                setTab(tabs[next]);
+                document.getElementById(`${tabId}-${tabs[next]}`)?.focus();
+              }}
+            >
+              {name[0].toUpperCase() + name.slice(1)}
+            </button>
+          ),
+        )}
+      </div>
+      {tab === "overview" && (
+        <section
+          role="tabpanel"
+          id={`${tabId}-panel-overview`}
+          aria-labelledby={`${tabId}-overview`}
+          tabIndex={0}
+        >
+          <ProgressOverview
+            key={period}
+            state={s}
+            exercises={exercises}
+            period={period}
+            onWorkout={onWorkout}
+            onSelect={(next) => {
+              if (next === "activity") setWorkOpen(true);
+              setTab(next);
+            }}
+          />
 
-      <TrainingGoals state={s} exercises={exercises} onChange={onGoals} />
-      <StepsCard
-        state={s}
-        onLog={() => onSteps()}
-        onInsights={() => onSteps("trends")}
-      />
-      <details className="exercise-progress-details">
-        <summary>Exercise trends, records & bodyweight</summary>
-        <div className="analytics-grid">
-          <section className="card">
-            <div className="card-heading">
-              <div>
-                <h3>
-                  {cardioSelected ? "Cardio, over time" : "Strength, over time"}
-                </h3>
-                <p>
-                  {cardioSelected
-                    ? "Logged duration · minutes"
-                    : `Estimated one-rep max · ${unitLabel(getReportUnit(s.settings))}`}
-                </p>
-              </div>
-              <select
-                aria-label="Choose lift for progress"
-                value={selected}
-                onChange={(e) => setSelected(e.target.value)}
-              >
-                {(logged.length ? logged : exercises).map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {cardioSelected ? (
-              cardioTrend.length ? (
-                <>
-                  <div className="chart-total">
-                    {num(cardioTrend.at(-1)!.minutes, 2)}
-                    <small>minutes in the latest session</small>
+          <WeeklySetPlan state={s} exercises={exercises} />
+          <details className="progress-overview-insights">
+            <summary>Training insights</summary>
+            <ProgressFocus
+              state={s}
+              exercises={exercises}
+              period={period}
+              compact
+              onReview={() => onInsights(period)}
+            />
+          </details>
+          <details className="progress-goals">
+            <summary>Goals</summary>
+            <TrainingGoals state={s} exercises={exercises} onChange={onGoals} />
+          </details>
+          <button className="text-btn" onClick={() => onSteps("trends")}>
+            <Footprints size={15} /> Steps & trends
+          </button>
+        </section>
+      )}
+      {tab === "strength" && (
+        <section
+          role="tabpanel"
+          id={`${tabId}-panel-strength`}
+          aria-labelledby={`${tabId}-strength`}
+          tabIndex={0}
+        >
+          <PairedTrend state={s} exercises={exercises} />
+          <div className="pt-tools">
+            <button className="text-btn" onClick={() => onMeasurement(true)}>
+              Edit weight history
+            </button>
+          </div>
+          <details className="pt-more">
+            <summary>Detailed chart, injury flags &amp; work capacity</summary>
+            <BodyweightStrength
+              state={s}
+              exercises={exercises}
+              onLog={() => onMeasurement()}
+              onEntries={() => onMeasurement(true)}
+              onMeasures={onBodyProgress}
+            />
+          </details>
+        </section>
+      )}
+      {tab === "muscles" && (
+        <section
+          role="tabpanel"
+          id={`${tabId}-panel-muscles`}
+          aria-labelledby={`${tabId}-muscles`}
+          tabIndex={0}
+        >
+          <TrainingAnalytics
+            state={s}
+            exercises={exercises}
+            period={period}
+            view="muscles"
+          />
+        </section>
+      )}
+      {tab === "activity" && (
+        <section
+          role="tabpanel"
+          id={`${tabId}-panel-activity`}
+          aria-labelledby={`${tabId}-activity`}
+          tabIndex={0}
+        >
+          <TrainingAnalytics
+            state={s}
+            exercises={exercises}
+            period={period}
+            view="activity"
+          />
+          <details
+            className="progress-work-capacity"
+            open={workOpen}
+            onToggle={(event) => setWorkOpen(event.currentTarget.open)}
+          >
+            <summary>Work capacity</summary>
+            <WorkCapacity
+              state={s}
+              exercises={exercises}
+              records={sessionPerformance(s, exercises)}
+              days={period}
+              unit={getReportUnit(s.settings)}
+            />
+          </details>
+          <StepsCard
+            state={s}
+            compact
+            onLog={() => onSteps()}
+            onInsights={() => onSteps("trends")}
+          />
+          <details className="exercise-progress-details">
+            <summary>Exercise trends, records & bodyweight</summary>
+            <div className="analytics-grid">
+              <section className="card">
+                <div className="card-heading">
+                  <div>
+                    <h3>
+                      {cardioSelected
+                        ? "Cardio, over time"
+                        : "Strength, over time"}
+                    </h3>
+                    <p>
+                      {cardioSelected
+                        ? "Logged duration · minutes"
+                        : `Estimated one-rep max · ${unitLabel(getReportUnit(s.settings))}`}
+                    </p>
                   </div>
-                  <Chart
-                    values={cardioTrend.map((x) => x.minutes)}
-                    labels={cardioTrend.map((x) => x.label)}
-                    unit="min"
+                  <select
+                    aria-label="Choose lift for progress"
+                    value={selected}
+                    onChange={(e) => setSelected(e.target.value)}
+                  >
+                    {(logged.length ? logged : exercises).map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {cardioSelected ? (
+                  cardioTrend.length ? (
+                    <>
+                      <div className="chart-total">
+                        {num(cardioTrend.at(-1)!.minutes, 2)}
+                        <small>minutes in the latest session</small>
+                      </div>
+                      <Chart
+                        values={cardioTrend.map((x) => x.minutes)}
+                        labels={cardioTrend.map((x) => x.label)}
+                        unit="min"
+                      />
+                      <div className="cardio-report-total">
+                        {num(
+                          toDisplayDistance(
+                            cardioTrend.reduce((n, x) => n + x.distance, 0),
+                            s.settings.distanceUnit ?? "km",
+                          ),
+                          2,
+                        )}{" "}
+                        {s.settings.distanceUnit ?? "km"} logged across these
+                        sessions
+                      </div>
+                    </>
+                  ) : (
+                    <Empty
+                      title="Your cardio starts here"
+                      text="Log time for this activity to see its trend."
+                    />
+                  )
+                ) : lift.length ? (
+                  <>
+                    <div className="chart-total">
+                      {num(lift.at(-1)!.v, 1)}
+                      <small>
+                        {unitLabel(getReportUnit(s.settings))} estimated 1RM
+                      </small>
+                    </div>
+                    <Chart
+                      values={lift.map((x) => x.v)}
+                      labels={lift.map((x) => x.label)}
+                      unit={unitLabel(getReportUnit(s.settings))}
+                    />
+                  </>
+                ) : (
+                  <Empty
+                    title="Build your baseline"
+                    text="Log a weighted working set of 1–12 reps to see your strength trend."
                   />
-                  <div className="cardio-report-total">
-                    {num(
-                      toDisplayDistance(
-                        cardioTrend.reduce((n, x) => n + x.distance, 0),
-                        s.settings.distanceUnit ?? "km",
-                      ),
-                      2,
-                    )}{" "}
-                    {s.settings.distanceUnit ?? "km"} logged across these
-                    sessions
+                )}
+                <p className="fineprint">
+                  {cardioSelected
+                    ? "Time and distance come from your recorded intervals. Equipment estimates may vary; compare consistent activities and devices."
+                    : "Epley estimate from working sets of 1–12 reps. An estimate for tracking trends, not a tested maximum."}
+                </p>
+              </section>
+              <section className="card">
+                <div className="card-heading">
+                  <div>
+                    <h3>Volume adds up</h3>
+                    <p>
+                      Working-set load × reps ·{" "}
+                      {unitLabel(getReportUnit(s.settings))}
+                    </p>
                   </div>
-                </>
-              ) : (
-                <Empty
-                  title="Your cardio starts here"
-                  text="Log time for this activity to see its trend."
-                />
-              )
-            ) : lift.length ? (
-              <>
+                  <select
+                    value={weeks}
+                    aria-label="Volume chart period"
+                    onChange={(e) => setWeeks(+e.target.value)}
+                  >
+                    {[4, 8, 12].map((n) => (
+                      <option key={n} value={n}>
+                        Last {n} weeks
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div className="chart-total">
-                  {num(lift.at(-1)!.v, 1)}
+                  {num(data.reduce((n, x) => n + x.value, 0))}
                   <small>
-                    {unitLabel(getReportUnit(s.settings))} estimated 1RM
+                    {unitLabel(getReportUnit(s.settings))} across {weeks} weeks
                   </small>
                 </div>
                 <Chart
-                  values={lift.map((x) => x.v)}
-                  labels={lift.map((x) => x.label)}
+                  values={data.map((x) => x.value)}
+                  labels={data.map((x) => x.label)}
                   unit={unitLabel(getReportUnit(s.settings))}
                 />
-              </>
-            ) : (
-              <Empty
-                title="Build your baseline"
-                text="Log a weighted working set of 1–12 reps to see your strength trend."
-              />
-            )}
-            <p className="fineprint">
-              {cardioSelected
-                ? "Time and distance come from your recorded intervals. Equipment estimates may vary; compare consistent activities and devices."
-                : "Epley estimate from working sets of 1–12 reps. An estimate for tracking trends, not a tested maximum."}
-            </p>
-          </section>
-          <section className="card">
-            <div className="card-heading">
-              <div>
-                <h3>Volume adds up</h3>
-                <p>
-                  Working-set load × reps ·{" "}
-                  {unitLabel(getReportUnit(s.settings))}
-                </p>
-              </div>
-              <select
-                value={weeks}
-                aria-label="Volume chart period"
-                onChange={(e) => setWeeks(+e.target.value)}
-              >
-                {[4, 8, 12].map((n) => (
-                  <option key={n} value={n}>
-                    Last {n} weeks
-                  </option>
-                ))}
-              </select>
+              </section>
             </div>
-            <div className="chart-total">
-              {num(data.reduce((n, x) => n + x.value, 0))}
-              <small>
-                {unitLabel(getReportUnit(s.settings))} across {weeks} weeks
-              </small>
+            <div className="strength-records">
+              <section className="card">
+                <div className="card-heading">
+                  <div>
+                    <h3>Your personal bests</h3>
+                    <p>Recorded working sets · 5, 8 and 10 rep bests.</p>
+                  </div>
+                  <Trophy size={20} />
+                </div>
+                {!recs.length ? (
+                  <Empty
+                    title="Your next best is waiting"
+                    text="Every new movement you log creates a starting point."
+                  />
+                ) : (
+                  <div
+                    className="pr-table"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Personal records"
+                  >
+                    {recs.map((r) => (
+                      <article className="pr-record" key={r.exercise.id}>
+                        <div className="pr-record-heading">
+                          <span className="trophy-icon">
+                            <Trophy size={16} />
+                          </span>
+                          <strong>
+                            {r.exercise.name}
+                            <small>
+                              {new Date(r.date).toLocaleDateString(undefined, {
+                                month: "short",
+                                day: "numeric",
+                              })}
+                            </small>
+                          </strong>
+                          <b>
+                            {exerciseLoadLabel(
+                              r.weight,
+                              getReportUnit(s.settings),
+                              r.exercise,
+                            )}
+                            <small> × {r.reps}</small>
+                          </b>
+                        </div>
+                        <RepRangeBestCards
+                          exercise={r.exercise}
+                          records={repBests[r.exercise.id]}
+                          unit={getReportUnit(s.settings)}
+                        />
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
             </div>
-            <Chart
-              values={data.map((x) => x.value)}
-              labels={data.map((x) => x.label)}
-              unit={unitLabel(getReportUnit(s.settings))}
-            />
-          </section>
-        </div>
-        <div className="strength-records">
-          <section className="card">
-            <div className="card-heading">
-              <div>
-                <h3>Your personal bests</h3>
-                <p>Recorded working sets · 5, 8 and 10 rep bests.</p>
-              </div>
-              <Trophy size={20} />
-            </div>
-            {!recs.length ? (
-              <Empty
-                title="Your next best is waiting"
-                text="Every new movement you log creates a starting point."
-              />
-            ) : (
-              <div
-                className="pr-table"
-                tabIndex={0}
-                role="region"
-                aria-label="Personal records"
-              >
-                {recs.map((r) => (
-                  <article className="pr-record" key={r.exercise.id}>
-                    <div className="pr-record-heading">
-                      <span className="trophy-icon">
-                        <Trophy size={16} />
-                      </span>
-                      <strong>
-                        {r.exercise.name}
-                        <small>
-                          {new Date(r.date).toLocaleDateString(undefined, {
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </small>
-                      </strong>
-                      <b>
-                        {exerciseLoadLabel(
-                          r.weight,
-                          getReportUnit(s.settings),
-                          r.exercise,
-                        )}
-                        <small> × {r.reps}</small>
-                      </b>
-                    </div>
-                    <RepRangeBestCards
-                      exercise={r.exercise}
-                      records={repBests[r.exercise.id]}
-                      unit={getReportUnit(s.settings)}
-                    />
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      </details>
+          </details>
+        </section>
+      )}
     </div>
   );
 }
@@ -1244,6 +1205,7 @@ export function ExerciseDetail({
       title={e.name}
       subtitle={`${e.muscle} · ${e.equipment}`}
       onClose={onClose}
+      focusableBody
     >
       <div className="exercise-detail-art">
         <ExerciseVisual exercise={e} size={72} />

@@ -1,20 +1,19 @@
 "use client";
+import { progressionIncrement } from "@/lib/exercise-preferences";
 import { InjuryEditor } from "./injury-note";
 import { useWorkoutUndo } from "./use-workout-undo";
+import WorkoutInputNavigation from "./workout-input-navigation";
+import { useWorkoutPosition } from "./use-workout-position";
+import { useScreenAwake } from "./use-screen-awake";
 import { isTimedHold } from "@/lib/exercise-tracking";
 import ExerciseVisual from "./exercise-visual";
 import { recentExerciseIds } from "@/lib/recent-exercises";
 import LastSessionPreview from "./last-session-preview";
-import ExerciseIncrement from "./exercise-increment";
 import MachineSetupEditor, { MachineSetupSummary } from "./machine-setup";
 import { savedMachineSetup, supportsMachineSetup } from "@/lib/machine-setups";
 import { unfinishedSets, type UnfinishedSet } from "@/lib/unfinished-sets";
 import { lastExerciseSession } from "@/lib/last-session";
 import { latestExerciseWasLimited } from "@/lib/workout-context";
-import {
-  pickerIncrement,
-  progressionIncrement,
-} from "@/lib/exercise-preferences";
 import {
   useEffect,
   useId,
@@ -29,6 +28,7 @@ import {
   Check,
   ChevronUp,
   ChevronDown,
+  ChevronRight,
   Clock3,
   Dumbbell,
   Plus,
@@ -40,9 +40,9 @@ import {
   SlidersHorizontal,
   Activity,
   Calculator,
-  Focus,
   MoreHorizontal,
   HeartPulse,
+  History,
 } from "lucide-react";
 import type {
   AppState,
@@ -73,11 +73,16 @@ import WorkoutNumber from "./workout-number";
 import {
   recentExerciseWeights,
   latestEnteredWeight,
+  latestRecordedSet,
+  recentRecordedSet,
 } from "@/lib/workout-pickers";
 import {
   exerciseLoadConvention,
+  exerciseLoadLabel,
   isBodyweightExercise,
 } from "@/lib/exercise-load";
+import { cappedRepTarget } from "@/lib/rep-targets";
+import { exercisePriority } from "@/lib/routine-priority";
 import EquipmentOptions from "./equipment-options";
 import PlateCalculator from "./plate-calculator";
 import ProgressionTargets from "./progression-targets";
@@ -93,8 +98,72 @@ import {
   readyWorkoutDraft,
   availableEquipment,
 } from "@/lib/session-tools";
-const time = (n: number) =>
-  `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
+function time(seconds: number) {
+  const hours = Math.floor(seconds / 3600);
+  if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = String(Math.floor(seconds % 60)).padStart(2, "0");
+  return hours
+    ? `${hours}:${String(mins).padStart(2, "0")}:${secs}`
+    : `${mins}:${secs}`;
+}
+
+function WorkoutElapsed({ startedAt }: { startedAt: string }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const ticker = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(ticker);
+  }, []);
+  return (
+    <span>
+      <Clock3 size={13} aria-hidden="true" />
+      {time(Math.max(0, (now - Date.parse(startedAt)) / 1000))}
+    </span>
+  );
+}
+
+function WorkoutRest({
+  endsAt,
+  onSkip,
+  fallback,
+}: {
+  endsAt: number;
+  onSkip: () => void;
+  fallback: ReactNode;
+}) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= endsAt) window.clearInterval(timer);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [endsAt]);
+  const remaining = Math.max(0, Math.ceil((endsAt - now) / 1000));
+  if (!remaining) return fallback;
+  return (
+    <div className="workout-rest-countdown">
+      <span role="timer" aria-label="Rest remaining">
+        <Clock3 size={14} aria-hidden="true" />
+        <span>Rest</span>
+        <strong>{time(remaining)}</strong>
+      </span>
+      <button className="text-btn" onClick={onSkip}>
+        Skip<span className="sr-only"> rest</span>
+      </button>
+    </div>
+  );
+}
+
+const setKinds = [
+  { value: "normal", label: "Working set", short: "" },
+  { value: "warmup", label: "Warm-up", short: "W" },
+  { value: "drop", label: "Drop set", short: "D" },
+  { value: "failure", label: "Failure", short: "F" },
+] as const;
+
+type SetInputField = "weight" | "reps" | "duration";
 
 export default function WorkoutLogger({
   state: s,
@@ -109,6 +178,7 @@ export default function WorkoutLogger({
   saveStatus,
   onCreateExercise,
   onPreferences,
+  onActiveExercise,
 }: {
   state: AppState;
   exercises: Exercise[];
@@ -121,6 +191,10 @@ export default function WorkoutLogger({
   metadata?: ReactNode;
   saveStatus?: ReactNode;
   onPreferences: (patch: Partial<AppState["settings"]>) => void;
+  onActiveExercise?: (selection: {
+    workoutId: string;
+    exerciseId?: string;
+  }) => void;
   onCreateExercise: (exercise: Exercise, slot: "add" | number) => void;
 }) {
   const source = s.draft!,
@@ -133,6 +207,9 @@ export default function WorkoutLogger({
     [source, unit],
   );
   const root = useRef<HTMLDivElement>(null);
+  const screen = useScreenAwake(!manual && !editing);
+  const cursor = useWorkoutPosition(d, !manual);
+  const resumePosition = useRef(cursor.position);
   const {
     change: onChange,
     undo,
@@ -145,7 +222,7 @@ export default function WorkoutLogger({
     const ready = manual ? d : readyWorkoutDraft(d);
     if (
       source !== d ||
-      (!manual && (d.restEndsAt || d.pausedRest)) ||
+      (!manual && (ready.restEndsAt !== (d.restEndsAt ?? 0) || d.pausedRest)) ||
       ready.exercises.some((e, i) =>
         e.sets.some((row, j) => row.done !== d.exercises[i].sets[j].done),
       )
@@ -154,17 +231,26 @@ export default function WorkoutLogger({
   }, [source, d, manual, onDraftChange]);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [injuryOpen, setInjuryOpen] = useState(false);
-  const [incrementFor, setIncrementFor] = useState<string | null>(null);
   const [setupFor, setSetupFor] = useState<string | null>(null);
   const [finishIssues, setFinishIssues] = useState<UnfinishedSet[] | null>(
     null,
   );
   const [plateFor, setPlateFor] = useState<string | null>(null);
   const [targetFor, setTargetFor] = useState<string | null>(null);
-  const [focusedId, setFocusedId] = useState<string | null>(null);
-  const [lineupOpen, setLineupOpen] = useState(false);
+  const [focusedId, setFocusedId] = useState<string | null>(
+    cursor.position?.exerciseId ?? null,
+  );
+  const [comparisonFor, setComparisonFor] = useState<{
+    exerciseId: string;
+    index: number;
+  } | null>(null);
   const [exerciseMenu, setExerciseMenu] = useState<string | null>(null);
+  const [setMenu, setSetMenu] = useState<{
+    exerciseId: string;
+    setId: string;
+  } | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null);
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
   const suggestionsPanelId = useId();
   const [suggestionsFor, setSuggestionsFor] = useState<string | null>(null);
   const suggestionsOpen = suggestionsFor === d.id;
@@ -177,15 +263,7 @@ export default function WorkoutLogger({
     exercise: Draft["exercises"][number];
     index: number;
   } | null>(null);
-  const [phoneFocus, setPhoneFocus] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 760px)");
-    const refresh = () => setPhoneFocus(query.matches);
-    refresh();
-    query.addEventListener("change", refresh);
-    return () => query.removeEventListener("change", refresh);
-  }, []);
-  const focusMode = !manual && (s.settings.focusMode ?? phoneFocus);
+  const focusMode = !manual;
   function removeSet(exerciseIndex: number, index: number) {
     const exercise = d.exercises[exerciseIndex];
     if (exercise.sets.length <= 1) return;
@@ -209,9 +287,9 @@ export default function WorkoutLogger({
     focusedId && d.exercises.some((e) => e.exerciseId === focusedId)
       ? focusedId
       : (nextExercise?.exerciseId ?? d.exercises[0]?.exerciseId);
-  const activeIndex = d.exercises.findIndex(
-    (entry) => entry.exerciseId === activeId,
-  );
+  useEffect(() => {
+    onActiveExercise?.({ workoutId: d.id, exerciseId: activeId });
+  }, [activeId, d.id, onActiveExercise]);
   const menuIndex = d.exercises.findIndex(
     (entry) => entry.exerciseId === exerciseMenu,
   );
@@ -219,18 +297,25 @@ export default function WorkoutLogger({
   const menuDefinition = exercises.find(
     (exercise) => exercise.id === exerciseMenu,
   );
-  function chooseExercise(id: string, keyboard = false) {
-    const entry = d.exercises.find((item) => item.exerciseId === id);
-    if (!entry) return;
-    setFocusedId(id);
-    setLineupOpen(false);
-    setFocusedExercise(null);
-    setExpanded((previous) => {
-      const next = { ...previous };
-      if (entry.sets.every((row) => row.done)) next[id] = true;
-      else delete next[id];
-      return next;
-    });
+  const setMenuExerciseIndex = d.exercises.findIndex(
+    (entry) => entry.exerciseId === setMenu?.exerciseId,
+  );
+  const setMenuExercise = d.exercises[setMenuExerciseIndex];
+  const setMenuIndex =
+    setMenuExercise?.sets.findIndex((row) => row.id === setMenu?.setId) ?? -1;
+  const setMenuRow = setMenuExercise?.sets[setMenuIndex];
+  const nextUnloggedSet =
+    setMenuExercise?.sets.findIndex(
+      (row, index) =>
+        index > setMenuIndex &&
+        !row.done &&
+        !(row.entered?.weight ?? row.weight > 0),
+    ) ?? -1;
+  const setMenuName = exercises.find(
+    (entry) => entry.id === setMenu?.exerciseId,
+  )?.name;
+  const sessionNotePreview = d.notes.trim().replace(/\s+/g, " ");
+  function scrollToExercise(id: string) {
     requestAnimationFrame(() => {
       const card = document.getElementById(`movement-${id}`);
       if (!card) return;
@@ -241,12 +326,43 @@ export default function WorkoutLogger({
       const bounds = card.getBoundingClientRect();
       if (bounds.top < top || bounds.top > window.innerHeight - 160)
         window.scrollBy({ top: bounds.top - top, behavior: "instant" });
-      if (keyboard)
-        card
-          .querySelector<HTMLButtonElement>(".exercise-accordion-toggle")
-          ?.focus({ preventScroll: true });
     });
   }
+  useEffect(() => {
+    const position = resumePosition.current;
+    if (manual || !position || position.workoutId !== d.id) return;
+    resumePosition.current = null;
+    if (
+      d.exercises
+        .find((entry) => entry.exerciseId === position.exerciseId)
+        ?.sets.every((row) => row.done)
+    )
+      setExpanded((previous) => ({ ...previous, [position.exerciseId]: true }));
+    const frame = requestAnimationFrame(() => {
+      const row = position.setId
+        ? document.getElementById(`entry-${position.setId}`)
+        : null;
+      const card = document.getElementById(`movement-${position.exerciseId}`);
+      const target = row ?? card;
+      if (!target) return;
+      const top =
+        root.current
+          ?.querySelector(".workout-sticky-controls")
+          ?.getBoundingClientRect().bottom ?? 0;
+      window.scrollBy({
+        top: target.getBoundingClientRect().top - top - 12,
+        behavior: "instant",
+      });
+      const input =
+        position.field !== "exercise"
+          ? target.querySelector<HTMLElement>(
+              `.workout-number[data-kind="${position.field}"] > :is(input:not([tabindex="-1"]), select)`,
+            )
+          : null;
+      input?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [d.id, manual]);
   useEffect(() => {
     if (!notesFor) return;
     const tools = document.getElementById(
@@ -334,15 +450,16 @@ export default function WorkoutLogger({
       ),
     ),
   ];
-  function enter(
+  function applySetInput(
+    draft: Draft,
     i: number,
     j: number,
-    field: "weight" | "reps" | "duration",
+    field: SetInputField,
     value: number | null,
+    now: number,
   ) {
-    const exercise = d.exercises[i],
+    const exercise = draft.exercises[i],
       row = exercise.sets[j];
-    if (focusMode) setFocusedId(exercise.exerciseId);
     const valid =
       value !== null &&
       Number.isFinite(value) &&
@@ -351,11 +468,11 @@ export default function WorkoutLogger({
     const acceptBodyweight =
       field === "reps" &&
       valid &&
-      row.weight === 0 &&
+      (row.entered ? !row.entered.weight : row.weight === 0) &&
       isBodyweightExercise(exercises.find((e) => e.id === exercise.exerciseId));
     const next = {
-      ...d,
-      exercises: d.exercises.map((e, k) =>
+      ...draft,
+      exercises: draft.exercises.map((e, k) =>
         k === i
           ? {
               ...e,
@@ -365,13 +482,14 @@ export default function WorkoutLogger({
                       ...r,
                       entered: {
                         ...(r.entered ?? {
-                          weight: r.done || r.weight > 0,
+                          weight: r.done || (r.weight > 0 && r.reps > 0),
                           reps: r.done || r.reps > 0,
                           duration: r.done || (r.duration ?? 0) > 0,
                         }),
                         ...(acceptBodyweight ? { weight: true } : {}),
                       },
                       [field]: value ?? 0,
+                      ...(acceptBodyweight ? { weight: 0 } : {}),
                       ...(isTimedHold(e) && field === "duration"
                         ? { weight: 0, reps: value && value > 0 ? 1 : 0 }
                         : {}),
@@ -382,12 +500,74 @@ export default function WorkoutLogger({
           : e,
       ),
     };
+    return commitEnteredSet(
+      next,
+      exercise.exerciseId,
+      row.id,
+      field,
+      valid,
+      true,
+      now,
+      s.settings.defaultRest,
+    );
+  }
+  function enter(
+    i: number,
+    j: number,
+    field: SetInputField,
+    value: number | null,
+  ) {
+    const exercise = d.exercises[i];
+    const row = exercise.sets[j];
+    if (focusMode) setFocusedId(exercise.exerciseId);
+    if (!manual)
+      cursor.remember({
+        exerciseId: exercise.exerciseId,
+        setId: row.id,
+        field,
+      });
     onChange(
-      commitEnteredSet(next, exercise.exerciseId, row.id, field, valid, true),
+      applySetInput(d, i, j, field, value, Date.now()),
       `${field === "weight" ? "Weight" : field === "reps" ? "Reps" : "Time"} edited`,
       `${exercise.exerciseId}:${row.id}:${field}`,
     );
     setError("");
+  }
+  const [quickSet, setQuickSet] = useState<string>();
+  function fillLastWeights(
+    exerciseIndex: number,
+    weights: { setIndex: number; weight: number }[],
+  ) {
+    if (!weights.length) return;
+    const now = Date.now();
+    const next = weights.reduce(
+      (draft, { setIndex, weight }) =>
+        applySetInput(draft, exerciseIndex, setIndex, "weight", weight, now),
+      d,
+    );
+    const exercise = next.exercises[exerciseIndex];
+    const firstUnlogged = weights.find(
+      ({ setIndex }) => !exercise.sets[setIndex].done,
+    );
+    const resumeRow = exercise.sets[(firstUnlogged ?? weights[0]).setIndex];
+    setFocusedId(exercise.exerciseId);
+    cursor.remember({
+      exerciseId: exercise.exerciseId,
+      setId: resumeRow.id,
+      field: "reps",
+    });
+    onChange(
+      next,
+      `${weights.length} ${weights.length === 1 ? "weight" : "weights"} filled`,
+      `last-weights:${exercise.exerciseId}`,
+    );
+    setError("");
+    requestAnimationFrame(() =>
+      document
+        .getElementById(`entry-${resumeRow.id}`)
+        ?.querySelector<HTMLSelectElement>(".live-rep-picker > select")
+        ?.focus({ preventScroll: true }),
+    );
   }
   const freshExercise = (
     id: string,
@@ -409,6 +589,7 @@ export default function WorkoutLogger({
       ],
     });
     setSuggestionsFor(null);
+    if (!manual) setFocusedId(id);
     requestAnimationFrame(() =>
       document.getElementById(`movement-${id}`)?.scrollIntoView({
         block: "start",
@@ -419,15 +600,9 @@ export default function WorkoutLogger({
     );
   }
 
-  const [now, setNow] = useState(Date.now()),
-    [picker, setPicker] = useState<"add" | number | null>(null),
+  const [picker, setPicker] = useState<"add" | number | null>(null),
     [remove, setRemove] = useState<number | null>(null),
     [error, setError] = useState("");
-  useEffect(() => {
-    if (manual) return;
-    const i = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(i);
-  }, [manual]);
   const allSets = d.exercises.flatMap((x) => x.sets),
     completed = allSets.filter((x) => manual || x.done).length;
   const workingVolume = allSets
@@ -544,16 +719,24 @@ export default function WorkoutLogger({
       ...d,
       exercises: d.exercises.map((e, j) => (i === j ? { ...e, ...patch } : e)),
     });
-  const undoControl = (undoAction || canRestoreSet || canRestoreExercise) && (
+  const pendingRemoval = canRestoreSet || canRestoreExercise;
+  const filledLastWeights = undoAction?.group?.startsWith("last-weights:");
+  const undoControl = (undoAction || pendingRemoval) && (
     <div className="logger-undo" role="status">
       <span>
         {undoAction?.label ??
           (canRestoreSet ? "Set removed" : "Exercise removed")}
       </span>
-      {undoAction && (manual || (!canRestoreSet && !canRestoreExercise)) && (
+      {undoAction && (manual || !pendingRemoval) && (
         <button
           className="text-btn"
-          aria-label={undoAction.group === "swap" ? "Undo swap" : "Undo edit"}
+          aria-label={
+            undoAction.group === "swap"
+              ? "Undo swap"
+              : filledLastWeights
+                ? "Undo weight fill"
+                : "Undo edit"
+          }
           onClick={undo}
         >
           {manual
@@ -563,7 +746,7 @@ export default function WorkoutLogger({
             : "Undo"}
         </button>
       )}
-      {(canRestoreSet || canRestoreExercise) && (
+      {pendingRemoval && (
         <button
           className="text-btn"
           aria-label="Undo removal"
@@ -574,13 +757,21 @@ export default function WorkoutLogger({
       )}
     </div>
   );
-  const activeEntry = d.exercises[activeIndex];
-  const inlineWeightUnit = Boolean(
-    focusMode &&
-    activeEntry &&
-    activeEntry.tracking !== "cardio" &&
-    !isTimedHold(activeEntry),
+  const liveUndo =
+    undoAction?.group === "swap" || filledLastWeights || pendingRemoval;
+  const finishCount = (
+    <span className="session-finish-count">
+      {completed} of {allSets.length} sets logged
+    </span>
   );
+  const inlineUnitExerciseId = focusMode
+    ? d.exercises.find(
+        (entry) =>
+          entry.tracking !== "cardio" &&
+          !isTimedHold(entry) &&
+          expanded[entry.exerciseId] !== false,
+      )?.exerciseId
+    : undefined;
   const weightUnitControl = (
     <label className="workout-unit-control">
       <span className="sr-only">Workout weight unit</span>
@@ -596,12 +787,73 @@ export default function WorkoutLogger({
       </select>
     </label>
   );
+  const suggestionContent = (
+    <>
+      <div className="suggestions-heading">
+        <h3 className="sr-only">Exercise suggestions</h3>
+        <button
+          className="icon-btn"
+          aria-label="Choose gym equipment"
+          onClick={() => setEquipmentOpen(true)}
+        >
+          <SlidersHorizontal size={18} />
+        </button>
+      </div>
+      <div className="suggestion-list">
+        {suggestions.map(({ exercise, reason }) => (
+          <article key={exercise.id}>
+            <span className="exercise-icon">
+              <ExerciseVisual exercise={exercise} size={28} />
+            </span>
+            <div>
+              <h4>{exercise.name}</h4>
+              <p>
+                {exercise.equipment} · {exercise.muscle}
+              </p>
+              <small>{reason}</small>
+            </div>
+            <button
+              className="btn secondary"
+              disabled={d.exercises.length >= 40}
+              aria-label={`Add suggested ${exercise.name}`}
+              onClick={() => addSuggested(exercise.id)}
+            >
+              <Plus size={16} />
+              <span>Add</span>
+            </button>
+            <button
+              className="icon-btn"
+              aria-label={`Dismiss suggestion ${exercise.name}`}
+              onClick={() =>
+                onChange({
+                  ...d,
+                  dismissedSuggestions: [
+                    ...(d.dismissedSuggestions ?? []),
+                    exercise.id,
+                  ],
+                })
+              }
+            >
+              <X size={16} />
+            </button>
+          </article>
+        ))}
+      </div>
+      {!suggestions.length && (
+        <p className="suggestions-empty">
+          {availableEquipment(s).length
+            ? "No more suggestions."
+            : "Select gym equipment for suggestions."}
+        </p>
+      )}
+    </>
+  );
   return (
     <div
       className={
         "workout-page " +
         (manual ? "manual-entry-mode" : "") +
-        (focusMode ? " focus-mode" : "")
+        (focusMode ? " focus-mode session-layout" : "")
       }
       ref={root}
     >
@@ -647,7 +899,6 @@ export default function WorkoutLogger({
                 Workout in progress
               </h1>
               <span className="live-workout-save">{saveStatus}</span>
-              {!focusMode && weightUnitControl}
               <button
                 className="icon-btn logger-controls-more"
                 aria-label="Workout controls"
@@ -686,43 +937,52 @@ export default function WorkoutLogger({
           </div>
         )}
         {!manual && (
-          <div
-            className="session-progress"
-            role="progressbar"
-            aria-label="Workout sets completed"
-            aria-valuemin={0}
-            aria-valuemax={Math.max(1, allSets.length)}
-            aria-valuenow={completed}
-          >
-            <span
-              style={{
-                width: `${allSets.length ? (completed / allSets.length) * 100 : 0}%`,
-              }}
-            />
+          <div className="live-session-meta">
+            <WorkoutElapsed startedAt={d.startedAt} />
+            {d.exercises.length > 0 && (
+              <button
+                type="button"
+                className="text-btn session-add-exercise"
+                aria-label="Add exercise"
+                disabled={d.exercises.length >= 40}
+                onClick={() => setPicker("add")}
+              >
+                <Plus size={15} /> Add exercise
+              </button>
+            )}
           </div>
         )}
       </div>
       {controlsOpen && (
-        <Modal title="Workout controls" onClose={() => setControlsOpen(false)}>
-          <div className="logger-controls-content">
-            {focusMode && !inlineWeightUnit && weightUnitControl}
+        <Modal
+          title="Workout controls"
+          subtitle={
+            manual
+              ? undefined
+              : cardioOnly
+                ? `${num(cardioSeconds / 60, 1)} min cardio logged`
+                : `${num(toDisplay(workingVolume, unit))} ${unitLabel(unit)} logged`
+          }
+          className="workout-controls-sheet"
+          onClose={() => setControlsOpen(false)}
+          footer={
+            <button
+              className="btn primary"
+              onClick={() => {
+                setControlsOpen(false);
+                onExit();
+              }}
+            >
+              Save &amp; close
+            </button>
+          }
+        >
+          {focusMode && !inlineUnitExerciseId && weightUnitControl}
+          <div className="workout-control-rows">
             {!manual && (
-              <button
-                className="btn secondary"
-                onClick={() => {
-                  setControlsOpen(false);
-                  setInjuryOpen(true);
-                }}
-              >
-                <HeartPulse size={17} />
-                {d.injury ? "Edit pain note" : "Log injury or pain"}
-              </button>
-            )}
-            {!manual && (
-              <label>
-                Workout name
+              <label className="workout-control-row workout-control-field">
+                <span>Workout name</span>
                 <input
-                  aria-label="Workout name"
                   value={d.name}
                   maxLength={100}
                   onChange={(event) =>
@@ -731,16 +991,6 @@ export default function WorkoutLogger({
                 />
               </label>
             )}
-            <label>
-              Session notes
-              <textarea
-                aria-label="Session notes"
-                value={d.notes}
-                maxLength={3000}
-                placeholder="Add a note for this session…"
-                onChange={(e) => onChange({ ...d, notes: e.target.value })}
-              />
-            </label>
             <GymSwitcher
               settings={s.settings}
               gyms={s.gyms}
@@ -750,44 +1000,106 @@ export default function WorkoutLogger({
                   onChange({ ...d, gymId: patch.activeGymId });
               }}
             />
+            <details className="workout-control-notes">
+              <summary className="workout-control-row">
+                <span>Session notes</span>
+                {sessionNotePreview && (
+                  <span className="workout-note-preview">
+                    {sessionNotePreview}
+                  </span>
+                )}
+                <ChevronDown size={16} aria-hidden="true" />
+              </summary>
+              <textarea
+                aria-label="Session notes"
+                value={d.notes}
+                maxLength={3000}
+                placeholder="Add a note…"
+                onChange={(event) =>
+                  onChange({ ...d, notes: event.target.value })
+                }
+              />
+            </details>
+            {!manual && (
+              <label className="workout-control-row workout-auto-rest">
+                <span>Auto-start rest timer</span>
+                <input
+                  className="sr-only"
+                  type="checkbox"
+                  role="switch"
+                  checked={Boolean(d.autoRest)}
+                  onChange={(event) =>
+                    onChange({
+                      ...d,
+                      autoRest: event.currentTarget.checked || undefined,
+                      restEndsAt: 0,
+                      pausedRest: 0,
+                    })
+                  }
+                />
+                <span className="workout-awake-track" aria-hidden="true" />
+              </label>
+            )}
+            {!manual && !editing && screen.supported && (
+              <div className="workout-control-awake">
+                <label className="workout-control-row">
+                  <span>Keep screen awake</span>
+                  <input
+                    className="sr-only"
+                    type="checkbox"
+                    role="switch"
+                    checked={screen.enabled}
+                    onChange={(event) =>
+                      screen.setEnabled(event.currentTarget.checked)
+                    }
+                  />
+                  <span className="workout-awake-track" aria-hidden="true" />
+                </label>
+                {screen.enabled && (
+                  <small
+                    className={screen.active ? "sr-only" : undefined}
+                    role="status"
+                  >
+                    {screen.active ? "Active" : "Unavailable right now"}
+                  </small>
+                )}
+              </div>
+            )}
             {!manual && (
               <button
-                className="btn secondary"
-                aria-pressed={focusMode}
+                className="workout-control-row workout-control-injury"
                 onClick={() => {
-                  onPreferences({ focusMode: !focusMode });
-                  setFocusedId(null);
                   setControlsOpen(false);
+                  setInjuryOpen(true);
                 }}
               >
-                <Focus size={17} />
-                {focusMode ? "Show all exercises" : "Focus on one exercise"}
+                <span>
+                  <HeartPulse size={17} />
+                  {d.injury ? "Edit pain note" : "Log injury or pain"}
+                </span>
+                <ChevronRight size={16} aria-hidden="true" />
               </button>
             )}
-            <button
-              className="btn secondary"
-              onClick={() => {
-                setControlsOpen(false);
-                onExit();
-              }}
-            >
-              <ArrowLeft size={16} />
-              Save &amp; close
-            </button>
-            <button
-              className="btn secondary danger-text"
-              onClick={() => {
-                setControlsOpen(false);
-                onCancel();
-              }}
-            >
-              <Trash2 size={16} />
-              {editing
-                ? "Discard workout edits"
-                : manual
-                  ? "Discard workout entry"
-                  : "Discard workout"}
-            </button>
+            <details className="workout-control-actions">
+              <summary className="workout-control-row">
+                <span>Session actions</span>
+                <ChevronDown size={16} aria-hidden="true" />
+              </summary>
+              <button
+                className="text-btn danger-text"
+                onClick={() => {
+                  setControlsOpen(false);
+                  onCancel();
+                }}
+              >
+                <Trash2 size={15} />
+                {editing
+                  ? "Discard workout edits"
+                  : manual
+                    ? "Discard workout entry"
+                    : "Discard workout"}
+              </button>
+            </details>
           </div>
         </Modal>
       )}
@@ -810,18 +1122,23 @@ export default function WorkoutLogger({
               <Repeat2 size={16} />
               Swap exercise
             </button>
-            <button
-              type="button"
-              className="btn secondary"
-              onClick={() => {
-                chooseExercise(menuEntry.exerciseId);
-                setExerciseMenu(null);
-                setNotesFor(menuEntry.exerciseId);
-              }}
-            >
-              <SlidersHorizontal size={16} />
-              Notes, cues & tools
-            </button>
+            {manual && (
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => {
+                  setExpanded((previous) => ({
+                    ...previous,
+                    [menuEntry.exerciseId]: true,
+                  }));
+                  setExerciseMenu(null);
+                  setNotesFor(menuEntry.exerciseId);
+                }}
+              >
+                <SlidersHorizontal size={16} />
+                Notes, cues & tools
+              </button>
+            )}
             <button
               type="button"
               className="btn secondary"
@@ -856,7 +1173,7 @@ export default function WorkoutLogger({
               }}
             >
               <ChevronDown size={16} />
-              Move later
+              Move down one
             </button>
             {menuEntry.tracking === "cardio" && (
               <div
@@ -922,51 +1239,6 @@ export default function WorkoutLogger({
           />
         </Modal>
       )}
-      {focusMode && lineupOpen && (
-        <Modal
-          title="Workout exercises"
-          className="workout-lineup-modal"
-          onClose={() => setLineupOpen(false)}
-        >
-          <nav
-            className="focus-exercise-picker focus-lineup"
-            aria-label="Workout exercises"
-          >
-            <div className="focus-lineup-items" id="workout-exercise-lineup">
-              {d.exercises.map((entry, index) => {
-                const done = entry.sets.filter((row) => row.done).length;
-                return (
-                  <button
-                    key={entry.exerciseId}
-                    type="button"
-                    aria-current={
-                      entry.exerciseId === activeId ? "step" : undefined
-                    }
-                    aria-label={`Show ${exercises.find((x) => x.id === entry.exerciseId)?.name}: ${done} of ${entry.sets.length} sets complete`}
-                    onClick={(event) =>
-                      chooseExercise(entry.exerciseId, event.detail === 0)
-                    }
-                  >
-                    <span className="lineup-position">
-                      {done === entry.sets.length ? (
-                        <Check size={14} />
-                      ) : (
-                        index + 1
-                      )}
-                    </span>
-                    <span>
-                      {exercises.find((x) => x.id === entry.exerciseId)?.name}
-                    </span>
-                    <small>
-                      {done}/{entry.sets.length}
-                    </small>
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-        </Modal>
-      )}
       {d.programContext && (
         <div className="program-session-note">
           <strong>
@@ -978,51 +1250,8 @@ export default function WorkoutLogger({
           </span>
         </div>
       )}
-      {!manual ? (
-        <div
-          className="workout-summary live-session-totals"
-          aria-label="Session totals"
-        >
-          <span>
-            <Clock3 size={14} aria-hidden="true" />
-            <strong>
-              {time(
-                Math.max(0, (now - new Date(d.startedAt).getTime()) / 1000),
-              )}
-            </strong>
-            <small>elapsed</small>
-          </span>
-          <span>
-            <strong>
-              {completed}
-              <small> / {allSets.length}</small>
-            </strong>
-            <small>sets</small>
-          </span>
-          <span>
-            <strong>
-              {cardioOnly
-                ? num(cardioSeconds / 60, 1)
-                : num(toDisplay(workingVolume, unit))}
-            </strong>
-            <small>{cardioOnly ? "min cardio" : unitLabel(unit)}</small>
-          </span>
-        </div>
-      ) : (
+      {manual && (
         <div className="workout-summary">
-          {!manual && (
-            <div>
-              <Clock3 size={18} />
-              <span>
-                ELAPSED
-                <strong>
-                  {time(
-                    Math.max(0, (now - new Date(d.startedAt).getTime()) / 1000),
-                  )}
-                </strong>
-              </span>
-            </div>
-          )}
           <div>
             <Dumbbell size={18} />
             <span>
@@ -1069,16 +1298,22 @@ export default function WorkoutLogger({
           timed = isTimedHold(e),
           bodyweight = isBodyweightExercise(exercise),
           exerciseUnit = unit;
-        const latestWeight = latestEnteredWeight(e);
-        const anchorWeight =
-          latestWeight === undefined
-            ? undefined
-            : toDisplay(latestWeight, exerciseUnit);
         const historyBefore = manual
           ? new Date(
               `${(d as ManualDraft).performedOn}T${(d as ManualDraft).finishedAt}:59`,
             ).getTime()
           : Date.parse(d.startedAt);
+        const recorded =
+          manual && !cardio && !timed
+            ? (latestRecordedSet(e) ??
+              recentRecordedSet(s.workouts, e.exerciseId, historyBefore, d.id))
+            : undefined;
+        const latestWeight =
+          recorded?.weight ?? (manual ? latestEnteredWeight(e) : undefined);
+        const anchorWeight =
+          latestWeight === undefined
+            ? undefined
+            : toDisplay(latestWeight, exerciseUnit);
         const comparisonHistory = s.workouts.filter(
           (workout) =>
             workout.id !== d.id &&
@@ -1091,27 +1326,54 @@ export default function WorkoutLogger({
           historyBefore,
           d.id,
         );
-        const prev = lastSession?.sets ?? [],
-          recentWeights = recentExerciseWeights(
-            s.workouts,
-            e.exerciseId,
-            manual
-              ? new Date((d as ManualDraft).performedOn + "T23:59:59").getTime()
-              : Date.now(),
-          ).map((weight) => toDisplay(weight, exerciseUnit)),
+        let previousWorkingSet = 0;
+        const prev = manual
+            ? (lastSession?.sets ?? [])
+            : e.sets.map((set) =>
+                set.kind === "warmup"
+                  ? undefined
+                  : lastSession?.sets[previousWorkingSet++],
+              ),
+          latestReps = manual ? recorded?.reps : latestRecordedSet(e)?.reps,
+          recentWeights = manual
+            ? recentExerciseWeights(
+                s.workouts,
+                e.exerciseId,
+                new Date(
+                  (d as ManualDraft).performedOn + "T23:59:59",
+                ).getTime(),
+              ).map((weight) => toDisplay(weight, exerciseUnit))
+            : undefined,
           doneSets = e.sets.filter((s) => s.done).length;
+        const blankWeights =
+          manual || cardio || timed
+            ? []
+            : e.sets.flatMap((row, setIndex) => {
+                const last = prev[setIndex];
+                const hasWeight =
+                  row.entered?.weight ?? (row.weight > 0 && row.reps > 0);
+                return last && !row.done && !hasWeight
+                  ? [{ setIndex, weight: last.weight }]
+                  : [];
+              });
         const complete = e.sets.length > 0 && e.sets.every((row) => row.done);
         const collapsed =
           expanded[e.exerciseId] === false ||
-          (complete &&
+          (manual &&
+            complete &&
             expanded[e.exerciseId] !== true &&
             focusedExercise !== e.exerciseId);
-        const target = sessionTarget(s, d, e);
+        const sourceTarget = sessionTarget(s, d, e);
+        const target = sourceTarget ? cappedRepTarget(sourceTarget) : undefined;
         const advice =
           target && !cardio && !timed
             ? progression(
                 comparisonHistory,
-                { ...target, exerciseId: e.exerciseId, notes: e.notes },
+                {
+                  ...target,
+                  exerciseId: e.exerciseId,
+                  notes: e.notes,
+                },
                 progressionIncrement(s, e.exerciseId),
               )
             : null;
@@ -1123,7 +1385,9 @@ export default function WorkoutLogger({
           (d.programContext.loadPercent !== 100 ||
             d.programContext.setsPercent !== 100),
         );
-        const firstWorkingSet = prev.find((row) => row.kind === "normal");
+        const firstWorkingSet = lastSession?.sets.find(
+          (row) => row.kind === "normal",
+        );
         const repAim =
           target &&
           firstWorkingSet &&
@@ -1135,6 +1399,29 @@ export default function WorkoutLogger({
           bodyweight && weight === 0
             ? "bodyweight"
             : `${bodyweight ? "+" : ""}${num(toDisplay(weight, exerciseUnit), 2)} ${unitLabel(exerciseUnit)}`;
+        const win =
+          !manual && !targetPaused && !cardio && !timed
+            ? e.sets
+                .flatMap((row, index) => {
+                  const prior = prev[index];
+                  if (
+                    !row.done ||
+                    row.kind !== "normal" ||
+                    prior?.kind !== "normal"
+                  )
+                    return [];
+                  if (row.weight === prior.weight && row.reps > prior.reps)
+                    return [
+                      `Set ${index + 1}: +${row.reps - prior.reps} ${row.reps - prior.reps === 1 ? "rep" : "reps"} at ${loadText(row.weight)}${exercise.equipment === "Dumbbell" ? " each" : ""}`,
+                    ];
+                  if (row.weight > prior.weight && row.reps >= prior.reps)
+                    return [
+                      `Set ${index + 1}: +${num(toDisplay(row.weight - prior.weight, exerciseUnit), 2)} ${unitLabel(exerciseUnit)} at ${row.reps} reps`,
+                    ];
+                  return [];
+                })
+                .at(-1)
+            : undefined;
         const nextSet = e.sets.findIndex((row) => !row.done);
         const exerciseOptions = (
           <button
@@ -1159,11 +1446,37 @@ export default function WorkoutLogger({
                 : "")
             }
             key={e.exerciseId}
-            hidden={focusMode && e.exerciseId !== activeId}
+            data-active={
+              focusMode && e.exerciseId === activeId ? "true" : undefined
+            }
             id={`movement-${e.exerciseId}`}
             onFocusCapture={(event) => {
+              if (
+                !manual &&
+                (event.target as Element).matches(
+                  "input, select, .exercise-accordion-toggle",
+                )
+              ) {
+                setFocusedId(e.exerciseId);
+              }
               if ((event.target as Element).matches("input, select, textarea"))
                 setFocusedExercise(e.exerciseId);
+              const field = (event.target as Element).closest<HTMLElement>(
+                ".workout-number",
+              )?.dataset.kind;
+              const row = (event.target as Element).closest<HTMLElement>(
+                "[data-set-id]",
+              );
+              if (
+                !manual &&
+                row?.dataset.setId &&
+                (field === "weight" || field === "reps")
+              )
+                cursor.remember({
+                  exerciseId: e.exerciseId,
+                  setId: row.dataset.setId,
+                  field,
+                });
             }}
             onBlurCapture={(event) => {
               if (pointerButtonExercise.current === e.exerciseId) return;
@@ -1176,104 +1489,107 @@ export default function WorkoutLogger({
             }}
           >
             <div className="workout-exercise-head">
-              {focusMode && (
-                <button
-                  type="button"
-                  className="focus-step-button previous-step"
-                  aria-label="Previous exercise"
-                  disabled={activeIndex <= 0}
-                  onClick={(event) =>
-                    chooseExercise(
-                      d.exercises[activeIndex - 1].exerciseId,
-                      event.detail === 0,
-                    )
-                  }
-                >
-                  <ArrowLeft size={17} />
-                  <span>Previous</span>
-                </button>
-              )}
-              <span className="exercise-icon">
-                {!manual && doneSets === e.sets.length ? (
-                  <Check size={23} />
-                ) : (
+              {manual && (
+                <span className="exercise-icon">
                   <ExerciseVisual exercise={exercise} size={30} />
-                )}
-              </span>
+                </span>
+              )}
               <div className="exercise-title">
-                {focusMode && (
-                  <small className="exercise-position">
-                    Exercise {i + 1} of {d.exercises.length}
-                  </small>
-                )}
                 <h3>
                   <button
                     className="exercise-accordion-toggle"
-                    aria-label={
-                      focusMode
-                        ? `Choose exercise: ${exercise.name}, ${i + 1} of ${d.exercises.length}`
-                        : undefined
-                    }
-                    aria-haspopup={focusMode ? "dialog" : undefined}
-                    aria-expanded={focusMode ? lineupOpen : !collapsed}
-                    aria-controls={
-                      focusMode
-                        ? "workout-exercise-lineup"
-                        : `exercise-body-${e.exerciseId}`
-                    }
+                    aria-expanded={!collapsed}
+                    aria-controls={`exercise-body-${e.exerciseId}`}
                     onClick={() => {
-                      if (focusMode) {
-                        setLineupOpen(true);
-                        return;
-                      }
                       setExpanded((previous) => ({
                         ...previous,
-                        [e.exerciseId]:
-                          previous[e.exerciseId] === undefined
-                            ? complete
-                            : !previous[e.exerciseId],
+                        [e.exerciseId]: collapsed,
                       }));
                       setFocusedExercise(null);
                     }}
                   >
-                    {exercise.name}
-                    <ChevronDown size={18} />
+                    {!manual && (
+                      <span
+                        className="session-exercise-thumbnail"
+                        aria-hidden="true"
+                      >
+                        <ExerciseVisual exercise={exercise} size={24} />
+                      </span>
+                    )}
+                    <span className="exercise-name">{exercise.name}</span>
+                    {!manual && (
+                      <span
+                        className="exercise-done-count"
+                        data-complete={complete}
+                      >
+                        {doneSets}/{e.sets.length}{" "}
+                        {timed ? "holds" : cardio ? "intervals" : "sets"}
+                      </span>
+                    )}
+                    <ChevronDown size={18} aria-hidden="true" />
                   </button>
                 </h3>
-                <p>
-                  {exercise.muscle} ·{" "}
-                  {timed
-                    ? "Timed holds · seconds"
-                    : cardio
-                      ? "Time & optional distance"
-                      : target
-                        ? `${target.repMin}–${target.repMax} reps`
-                        : exercise.equipment}
-                  <span className="exercise-done-count">
-                    {manual ? e.sets.length : `${doneSets}/${e.sets.length}`}{" "}
-                    {e.sets.length === 1 ? "set" : "sets"}
+                <p hidden={!manual && collapsed}>
+                  <span>
+                    {exercise.muscle} ·{" "}
+                    {timed
+                      ? "Timed holds"
+                      : cardio
+                        ? "Time & distance"
+                        : exercise.equipment === "Dumbbell"
+                          ? "Weight per hand"
+                          : exercise.equipment}
                   </span>
+                  {manual && (
+                    <span className="exercise-done-count">
+                      {e.sets.length}{" "}
+                      {timed ? "holds" : cardio ? "intervals" : "sets"}
+                    </span>
+                  )}
+                  {!manual && (
+                    <span
+                      className="exercise-priority"
+                      data-priority={exercisePriority(
+                        target ?? {},
+                        exercise,
+                        i,
+                      )}
+                    >
+                      {exercisePriority(target ?? {}, exercise, i) ===
+                      "essential"
+                        ? "Essential"
+                        : "Optional"}
+                    </span>
+                  )}
                 </p>
               </div>
-              {focusMode ? (
+              <div
+                className="exercise-title-actions"
+                hidden={!manual && collapsed}
+              >
                 <button
                   type="button"
-                  className="focus-step-button next-step"
-                  aria-label="Next exercise"
-                  disabled={activeIndex >= d.exercises.length - 1}
-                  onClick={(event) =>
-                    chooseExercise(
-                      d.exercises[activeIndex + 1].exerciseId,
-                      event.detail === 0,
-                    )
+                  className={
+                    manual
+                      ? "btn secondary live-swap-exercise"
+                      : "text-btn live-swap-exercise session-swap-action"
                   }
+                  aria-label={
+                    manual
+                      ? `Swap ${exercise.name}`
+                      : `Swap exercise: ${exercise.name}`
+                  }
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setFocusedId(e.exerciseId);
+                    setFocusedExercise(null);
+                    setPicker(i);
+                  }}
                 >
-                  <ArrowRight size={17} />
-                  <span>Next</span>
+                  <Repeat2 size={16} /> {manual ? "Swap" : "Swap exercise"}
                 </button>
-              ) : (
-                exerciseOptions
-              )}
+                {manual && exerciseOptions}
+              </div>
             </div>
             <div
               id={`exercise-body-${e.exerciseId}`}
@@ -1304,43 +1620,48 @@ export default function WorkoutLogger({
                     onEdit={() => setSetupFor(e.exerciseId)}
                   />
                 )}
-              {!manual && !cardio && !timed && (
-                <div
-                  className="live-exercise-target"
-                  data-kind={targetPaused ? "paused" : "target"}
-                >
-                  {targetPaused ? (
-                    <HeartPulse size={14} />
-                  ) : (
-                    <TrendingUp size={14} />
-                  )}
-                  <span>
+              {!manual &&
+                !cardio &&
+                !timed &&
+                (targetPaused ||
+                  lighterSession ||
+                  advice?.mode === "increase" ||
+                  repAim) && (
+                  <div
+                    className="live-exercise-target"
+                    data-kind={targetPaused ? "paused" : "target"}
+                  >
                     {targetPaused ? (
-                      "Targets paused · pain noted"
-                    ) : lighterSession ? (
-                      "Lighter session · follow your planned loads"
-                    ) : advice?.mode === "increase" ? (
-                      <>
-                        Next step:{" "}
-                        <strong>
-                          {loadText(advice.weight)} × {target?.repMin}
-                        </strong>
-                      </>
-                    ) : repAim && firstWorkingSet ? (
-                      <>
-                        Aim for{" "}
-                        <strong>
-                          {repAim} reps at {loadText(firstWorkingSet.weight)}
-                        </strong>
-                      </>
-                    ) : firstWorkingSet ? (
-                      "Build on your last session with control"
+                      <HeartPulse size={14} />
                     ) : (
-                      "Build your baseline · start with a comfortable load"
+                      <TrendingUp size={14} />
                     )}
-                  </span>
-                </div>
-              )}
+                    <span>
+                      {targetPaused ? (
+                        "Targets paused · pain noted"
+                      ) : lighterSession ? (
+                        "Lighter session · follow your planned loads"
+                      ) : advice?.mode === "increase" ? (
+                        <>
+                          <strong>
+                            Use the next smallest weight increase available
+                          </strong>
+                        </>
+                      ) : repAim && firstWorkingSet ? (
+                        <>
+                          Aim for{" "}
+                          <strong>
+                            {repAim} reps at {loadText(firstWorkingSet.weight)}
+                          </strong>
+                        </>
+                      ) : firstWorkingSet ? (
+                        "Build on your last session with control"
+                      ) : (
+                        "Build your baseline · start with a comfortable load"
+                      )}
+                    </span>
+                  </div>
+                )}
               {cardio || timed ? (
                 <div
                   className={
@@ -1348,7 +1669,6 @@ export default function WorkoutLogger({
                   }
                 >
                   <div className="cardio-entry-heading">
-                    {focusMode && exerciseOptions}
                     <Activity size={16} />
                     <span>
                       {timed
@@ -1369,9 +1689,18 @@ export default function WorkoutLogger({
                       id={`entry-${row.id}`}
                       data-set-id={row.id}
                       data-exercise-id={e.exerciseId}
+                      aria-current={
+                        !manual && j === nextSet ? "step" : undefined
+                      }
                     >
                       <span className="cardio-interval-label">
                         {timed ? "Hold" : "Interval"} {j + 1}
+                        {!manual && row.done && (
+                          <>
+                            <Check size={14} aria-hidden="true" />
+                            <span className="sr-only">Logged</span>
+                          </>
+                        )}
                       </span>
                       <div className="cardio-entry-fields">
                         <label>
@@ -1457,10 +1786,23 @@ export default function WorkoutLogger({
                   <div className="set-table">
                     <div className="set-table-head">
                       <span>SET</span>
-                      <span>PREVIOUS</span>
+                      {blankWeights.length > 0 ? (
+                        <button
+                          type="button"
+                          className="set-fill-weights"
+                          aria-label={`Use last weights for ${exercise.name}`}
+                          onClick={() => fillLastWeights(i, blankWeights)}
+                        >
+                          Use last
+                          <br />
+                          weights
+                        </button>
+                      ) : (
+                        <span>{manual ? "PREVIOUS" : "LAST SET"}</span>
+                      )}
                       <span className="set-weight-heading">
                         {bodyweight ? <small>ADDED</small> : null}
-                        {focusMode && activeId === e.exerciseId
+                        {inlineUnitExerciseId === e.exerciseId
                           ? weightUnitControl
                           : unitLabel(exerciseUnit).toUpperCase()}
                         {exercise.equipment === "Dumbbell" ? (
@@ -1468,19 +1810,11 @@ export default function WorkoutLogger({
                         ) : null}
                       </span>
                       <span>REPS</span>
-                      <span className="set-actions-heading">
-                        {focusMode && !collapsed ? exerciseOptions : null}
-                      </span>
+                      {manual && <span className="set-actions-heading"></span>}
                     </div>
                     {e.sets.map((v, j) => (
                       <div
-                        className={
-                          "set-row " +
-                          (!manual && v.done ? "complete" : "") +
-                          (!manual && !v.done && j === nextSet
-                            ? " next-set"
-                            : "")
-                        }
+                        className={`set-row${!manual && v.done ? " complete" : ""}`}
                         key={v.id}
                         id={`entry-${v.id}`}
                         data-set-id={v.id}
@@ -1491,28 +1825,83 @@ export default function WorkoutLogger({
                             : undefined
                         }
                       >
-                        <select
-                          className="set-type-select"
-                          aria-label={`${exercise.name} set ${j + 1} type`}
-                          value={v.kind}
-                          onChange={(ev) => set(i, j, "kind", ev.target.value)}
-                        >
-                          <option value="normal">{j + 1}</option>
-                          <option value="warmup">W</option>
-                          <option value="drop">D</option>
-                          <option value="failure">F</option>
-                        </select>
+                        {manual ? (
+                          <select
+                            className="set-type-select"
+                            aria-label={`${exercise.name} set ${j + 1} type`}
+                            value={v.kind}
+                            onChange={(ev) =>
+                              set(i, j, "kind", ev.target.value)
+                            }
+                          >
+                            {setKinds.map((kind) => (
+                              <option key={kind.value} value={kind.value}>
+                                {kind.short || j + 1}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <button
+                            type="button"
+                            className="set-options-trigger"
+                            aria-haspopup="dialog"
+                            aria-label={`${exercise.name} set ${j + 1} options${v.done ? ", logged" : ""}`}
+                            onClick={() =>
+                              setSetMenu({
+                                exerciseId: e.exerciseId,
+                                setId: v.id,
+                              })
+                            }
+                          >
+                            {setKinds.find((kind) => kind.value === v.kind)
+                              ?.short || j + 1}
+                            {v.done ? (
+                              <Check size={11} aria-hidden="true" />
+                            ) : (
+                              <ChevronDown size={10} aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
                         <span
                           className={
                             "previous-set " + (!prev[j] ? "empty" : "")
                           }
                         >
                           {prev[j] ? (
-                            <>
+                            <button
+                              type="button"
+                              className="previous-set-button"
+                              data-copy-weight={
+                                !manual && !v.done ? "" : undefined
+                              }
+                              onClick={(event) => {
+                                const lastSet = prev[j];
+                                if (!manual && !v.done && lastSet) {
+                                  enter(i, j, "weight", lastSet.weight);
+                                  setQuickSet(v.id);
+                                  return;
+                                }
+                                setComparisonFor({
+                                  exerciseId: e.exerciseId,
+                                  index: j,
+                                });
+                                setHistoryFor(e.exerciseId);
+                              }}
+                            >
+                              <span className="sr-only">
+                                {!manual && !v.done
+                                  ? `Use previous weight for ${exercise.name} set ${j + 1}: `
+                                  : `Compare ${exercise.name} set ${j + 1} with last session: `}
+                              </span>
                               <span className="previous-set-caption">
                                 Last:{" "}
                               </span>
-                              {`${bodyweight && prev[j].weight === 0 ? "BW" : `${bodyweight ? "+" : ""}${num(toDisplay(prev[j].weight, exerciseUnit), 2)}`} × ${prev[j].reps}`}
+                              <span className="previous-set-value">
+                                {`${bodyweight && prev[j].weight === 0 ? "BW" : `${bodyweight ? "+" : ""}${num(toDisplay(prev[j].weight, exerciseUnit), 2)}`} × ${prev[j].reps}`}
+                              </span>
+                              {!manual && !v.done && (
+                                <ArrowRight size={10} aria-hidden="true" />
+                              )}
                               {!manual &&
                                 !targetPaused &&
                                 v.done &&
@@ -1540,34 +1929,32 @@ export default function WorkoutLogger({
                                     {unitLabel(exerciseUnit)}
                                   </small>
                                 ) : null)}
-                            </>
+                            </button>
                           ) : (
                             "—"
                           )}
                         </span>
                         <WorkoutNumber
+                          compact={!manual}
+                          direct={!manual}
                           key={exerciseUnit}
                           label={`${exercise.name} set ${j + 1} ${bodyweight ? "added weight" : "weight"}`}
                           kind="weight"
+                          onEditingChange={(editing) =>
+                            setFocusedExercise(editing ? e.exerciseId : null)
+                          }
                           bodyweight={bodyweight}
                           unit={exerciseUnit}
                           max={toDisplay(2000, exerciseUnit)}
                           value={
-                            manual ||
-                            v.done ||
-                            v.entered?.weight ||
-                            (!v.entered && v.weight > 0)
+                            manual || v.done || v.entered?.weight
                               ? toDisplay(v.weight, exerciseUnit)
                               : null
                           }
                           suggestion={toDisplay(v.weight, exerciseUnit)}
                           history={recentWeights}
                           anchorWeight={anchorWeight}
-                          increment={pickerIncrement(
-                            s,
-                            e.exerciseId,
-                            exerciseUnit,
-                          )}
+                          recordedAnchor={recorded !== undefined}
                           onChange={(value) =>
                             enter(
                               i,
@@ -1578,179 +1965,300 @@ export default function WorkoutLogger({
                           }
                         />
                         <WorkoutNumber
+                          compact={!manual}
+                          liveRepPicker={!manual}
                           label={`${exercise.name} set ${j + 1} reps`}
                           kind="reps"
+                          last={j === e.sets.length - 1}
+                          onEditingChange={(editing) =>
+                            setFocusedExercise(editing ? e.exerciseId : null)
+                          }
                           max={999}
                           value={
-                            manual ||
-                            v.done ||
-                            v.entered?.reps ||
-                            (!v.entered && v.weight > 0)
+                            manual || v.done || v.entered?.reps
                               ? v.reps > 0
                                 ? v.reps
                                 : null
                               : null
                           }
-                          suggestion={v.reps}
+                          suggestion={manual ? v.reps : 0}
+                          anchorReps={
+                            manual ? latestReps : (prev[j]?.reps ?? latestReps)
+                          }
+                          recordedAnchor={recorded !== undefined}
                           onChange={(value) => enter(i, j, "reps", value)}
                         />
-                        <button
-                          className="icon-btn delete-set"
-                          disabled={e.sets.length === 1}
-                          aria-label={`Remove ${exercise.name} set ${j + 1}`}
-                          onClick={() => removeSet(i, j)}
-                        >
-                          <X size={14} />
-                        </button>
+                        {!manual && !v.done && quickSet === v.id && (
+                          <div className="pt-reps">
+                            <small>Reps</small>
+                            {Array.from(
+                              { length: 5 },
+                              (_, k) =>
+                                Math.max(
+                                  1,
+                                  Math.min(
+                                    6,
+                                    (latestReps || prev[j]?.reps || 8) - 2,
+                                  ),
+                                ) + k,
+                            ).map((n) => (
+                              <button
+                                type="button"
+                                key={n}
+                                onClick={() => {
+                                  enter(i, j, "reps", n);
+                                  setQuickSet(undefined);
+                                }}
+                              >
+                                {n}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {manual && (
+                          <button
+                            className="icon-btn delete-set"
+                            disabled={e.sets.length === 1}
+                            aria-label={`Remove ${exercise.name} set ${j + 1}`}
+                            onClick={() => removeSet(i, j)}
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
                 </>
               )}
-              <button
-                className="add-set"
-                disabled={e.sets.length >= 20}
-                onClick={() =>
-                  updateExercise(i, {
-                    sets: [...e.sets, resetEntry(e.sets.at(-1)!)],
-                  })
-                }
-              >
-                <Plus size={14} />
-                {timed ? "Add hold" : cardio ? "Add interval" : "Add set"}
-              </button>
-              <details
-                className="exercise-cues"
-                id={`exercise-tools-${e.exerciseId}`}
-              >
-                <summary>Notes, cues & tools</summary>
-                <LastSessionPreview
-                  exercise={exercise}
-                  unit={exerciseUnit}
-                  session={lastSession}
-                />
-
-                {!cardio && !timed && (
-                  <>
-                    <details className="load-convention">
-                      <summary>
-                        {bodyweight
-                          ? "Added weight · 0 means bodyweight"
-                          : exerciseLoadConvention(exercise)?.short}
-                      </summary>
-                      <p>{exerciseLoadConvention(exercise)?.hint}</p>
-                    </details>
-                  </>
-                )}
-                {!cardio && !timed && (
-                  <div className="exercise-session-tools">
-                    <button
-                      className="text-btn"
-                      onClick={() => setIncrementFor(e.exerciseId)}
-                    >
-                      Weight increments
-                    </button>
-                    {supportsMachineSetup(exercise) && (
-                      <button
-                        className="text-btn"
-                        onClick={() => setSetupFor(e.exerciseId)}
-                      >
-                        Machine setup
-                      </button>
-                    )}
-                    {!manual && (
-                      <button
-                        className="text-btn"
-                        onClick={() => setTargetFor(e.exerciseId)}
-                      >
-                        <TrendingUp size={14} />
-                        Review targets
-                      </button>
-                    )}
-                    {exercise.equipment === "Barbell" && (
-                      <button
-                        className="text-btn"
-                        onClick={() => setPlateFor(e.exerciseId)}
-                      >
-                        <Calculator size={14} />
-                        Plates
-                      </button>
-                    )}
-                    {e.supersetId && supersetGroups.includes(e.supersetId) && (
-                      <span className="superset-badge">
-                        {String.fromCharCode(
-                          65 + supersetGroups.indexOf(e.supersetId),
-                        )}
-                        {d.exercises
-                          .filter((x) => x.supersetId === e.supersetId)
-                          .findIndex((x) => x.exerciseId === e.exerciseId) +
-                          1}{" "}
-                        · Superset
-                      </span>
-                    )}
-                    <button
-                      className="text-btn"
-                      onClick={() => {
-                        setSupersetFor(e.exerciseId);
-                        setPartner(
-                          d.exercises.find(
-                            (x) =>
-                              x.exerciseId !== e.exerciseId &&
-                              x.tracking !== "cardio",
-                          )?.exerciseId ?? "",
-                        );
-                      }}
-                    >
-                      <Link2 size={14} />
-                      {e.supersetId && supersetGroups.includes(e.supersetId)
-                        ? "Edit superset"
-                        : "Superset with…"}
-                    </button>
-                  </div>
-                )}
-
-                <textarea
-                  aria-label={`${exercise.name} form cues`}
-                  value={e.notes}
-                  placeholder="Your setup, tempo, or a reminder for next time…"
-                  maxLength={3000}
-                  onChange={(ev) =>
-                    updateExercise(i, { notes: ev.target.value })
+              {manual && !cardio && !timed && (
+                <WorkoutInputNavigation exerciseId={e.exerciseId} />
+              )}
+              {win && (
+                <p className="live-set-win">
+                  <TrendingUp size={14} />
+                  <span>{win}</span>
+                </p>
+              )}
+              <div className={!manual ? "live-exercise-tools" : undefined}>
+                <button
+                  className="add-set"
+                  disabled={e.sets.length >= 20}
+                  onClick={() =>
+                    updateExercise(i, {
+                      sets: [...e.sets, resetEntry(e.sets.at(-1)!)],
+                    })
                   }
-                />
-                <p>{exercise.instructions}</p>
-              </details>
-            </div>
-            {focusMode && (
-              <div className="focused-exercise-footer">
-                {complete && (
-                  <div className="exercise-logged-note" role="status">
-                    <Check size={15} />
-                    <strong>
-                      {e.sets.length}{" "}
-                      {timed ? "holds" : cardio ? "intervals" : "sets"} logged
-                    </strong>
-                    <button
-                      className="text-btn"
-                      onClick={() => {
-                        setExpanded((previous) => ({
-                          ...previous,
-                          [e.exerciseId]: collapsed,
-                        }));
-                        setFocusedExercise(null);
-                      }}
-                    >
-                      {collapsed ? "Review sets" : "Collapse"}
-                    </button>
-                    {collapsed && exerciseOptions}
-                  </div>
-                )}
+                >
+                  <Plus size={14} />
+                  {timed ? "Add hold" : cardio ? "Add interval" : "Add set"}
+                </button>
+                <details
+                  className="exercise-cues"
+                  id={`exercise-tools-${e.exerciseId}`}
+                >
+                  <summary>
+                    {manual ? "Notes, cues & tools" : "More"}
+                    {!manual && <ChevronDown size={14} aria-hidden="true" />}
+                  </summary>
+                  {!manual && (
+                    <div className="exercise-session-tools">
+                      <button
+                        type="button"
+                        className="text-btn"
+                        onClick={() => setHistoryFor(e.exerciseId)}
+                      >
+                        <History size={14} /> History
+                      </button>
+                      <button
+                        type="button"
+                        className="text-btn"
+                        onClick={() => setSuggestionsFor(d.id)}
+                      >
+                        Suggestions
+                      </button>
+                      <button
+                        type="button"
+                        className="text-btn exercise-more-tools"
+                        aria-label={`Exercise options: ${exercise.name}`}
+                        onClick={() => setExerciseMenu(e.exerciseId)}
+                      >
+                        <MoreHorizontal size={16} /> Exercise options
+                      </button>
+                    </div>
+                  )}
+                  {manual && (
+                    <LastSessionPreview
+                      exercise={exercise}
+                      unit={exerciseUnit}
+                      session={lastSession}
+                    />
+                  )}
+
+                  {!cardio && !timed && (
+                    <>
+                      <details className="load-convention">
+                        <summary>
+                          {bodyweight
+                            ? "Added weight · 0 means bodyweight"
+                            : exerciseLoadConvention(exercise)?.short}
+                        </summary>
+                        <p>{exerciseLoadConvention(exercise)?.hint}</p>
+                      </details>
+                    </>
+                  )}
+                  {!cardio && !timed && (
+                    <div className="exercise-session-tools">
+                      {supportsMachineSetup(exercise) && (
+                        <button
+                          className="text-btn"
+                          onClick={() => setSetupFor(e.exerciseId)}
+                        >
+                          Machine setup
+                        </button>
+                      )}
+                      {!manual && (
+                        <button
+                          className="text-btn"
+                          onClick={() => setTargetFor(e.exerciseId)}
+                        >
+                          <TrendingUp size={14} />
+                          Review targets
+                        </button>
+                      )}
+                      {exercise.equipment === "Barbell" && (
+                        <button
+                          className="text-btn"
+                          onClick={() => setPlateFor(e.exerciseId)}
+                        >
+                          <Calculator size={14} />
+                          Plates
+                        </button>
+                      )}
+                      {e.supersetId &&
+                        supersetGroups.includes(e.supersetId) && (
+                          <span className="superset-badge">
+                            {String.fromCharCode(
+                              65 + supersetGroups.indexOf(e.supersetId),
+                            )}
+                            {d.exercises
+                              .filter((x) => x.supersetId === e.supersetId)
+                              .findIndex((x) => x.exerciseId === e.exerciseId) +
+                              1}{" "}
+                            · Superset
+                          </span>
+                        )}
+                      <button
+                        className="text-btn"
+                        onClick={() => {
+                          setSupersetFor(e.exerciseId);
+                          setPartner(
+                            d.exercises.find(
+                              (x) =>
+                                x.exerciseId !== e.exerciseId &&
+                                x.tracking !== "cardio",
+                            )?.exerciseId ?? "",
+                          );
+                        }}
+                      >
+                        <Link2 size={14} />
+                        {e.supersetId && supersetGroups.includes(e.supersetId)
+                          ? "Edit superset"
+                          : "Superset with…"}
+                      </button>
+                    </div>
+                  )}
+
+                  <label className="exercise-notes-field">
+                    Notes
+                    <textarea
+                      aria-label={`${exercise.name} form cues`}
+                      value={e.notes}
+                      placeholder="Setup, tempo, or a reminder"
+                      maxLength={3000}
+                      onChange={(ev) =>
+                        updateExercise(i, { notes: ev.target.value })
+                      }
+                    />
+                  </label>
+                  <p>{exercise.instructions}</p>
+                </details>
               </div>
+            </div>
+            {historyFor === e.exerciseId && (
+              <Modal
+                title={
+                  comparisonFor?.exerciseId === e.exerciseId
+                    ? `${exercise.name} · Set ${comparisonFor.index + 1}`
+                    : `${exercise.name} history`
+                }
+                className="workout-history-modal"
+                onClose={() => {
+                  setHistoryFor(null);
+                  setComparisonFor(null);
+                }}
+              >
+                {lastSession &&
+                  comparisonFor?.exerciseId === e.exerciseId &&
+                  (() => {
+                    const before = prev[comparisonFor.index];
+                    const current = e.sets[comparisonFor.index];
+                    const load = (row: SetEntry) =>
+                      timed
+                        ? `${row.duration ?? 0} sec`
+                        : `${exerciseLoadLabel(row.weight, exerciseUnit, exercise)} × ${row.reps}`;
+                    return (
+                      <div
+                        className="set-comparison"
+                        aria-label="Set comparison"
+                      >
+                        <div>
+                          <span>
+                            Last ·{" "}
+                            {new Date(
+                              lastSession.workout.completedAt,
+                            ).toLocaleDateString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </span>
+                          <strong>
+                            {before ? load(before) : "No matching set"}
+                          </strong>
+                        </div>
+                        <div>
+                          <span>This session</span>
+                          <strong>
+                            {current?.done ? load(current) : "Not logged yet"}
+                          </strong>
+                        </div>
+                        {before && current?.done && !timed && (
+                          <p>
+                            {current.weight === before.weight
+                              ? `${current.reps - before.reps > 0 ? "+" : ""}${current.reps - before.reps} ${Math.abs(current.reps - before.reps) === 1 ? "rep" : "reps"} at the same load`
+                              : `${current.weight > before.weight ? "+" : ""}${num(toDisplay(current.weight - before.weight, exerciseUnit), 2)} ${unitLabel(exerciseUnit)} load change · ${current.reps - before.reps > 0 ? "+" : ""}${current.reps - before.reps} ${Math.abs(current.reps - before.reps) === 1 ? "rep" : "reps"}`}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
+                {lastSession ? (
+                  <LastSessionPreview
+                    expanded
+                    session={lastSession}
+                    exercise={exercise}
+                    unit={exerciseUnit}
+                  />
+                ) : (
+                  <p className="fineprint">
+                    No previous session for this exercise at this gym.
+                  </p>
+                )}
+              </Modal>
             )}
           </section>
         );
       })}
-      {d.routineId && (
+      {manual && d.routineId && (
         <section
           className="card session-suggestions"
           data-expanded={suggestionsOpen}
@@ -1765,72 +2273,21 @@ export default function WorkoutLogger({
             <span>
               Exercise suggestions <small>{suggestions.length}</small>
             </span>
-            <ChevronDown size={16} aria-hidden="true" />
+            <ChevronDown size={16} />
           </button>
           <div id={suggestionsPanelId} hidden={!suggestionsOpen}>
-            {suggestionsOpen && (
-              <>
-                <div className="suggestions-heading">
-                  <h3 className="sr-only">Exercise suggestions</h3>
-                  <button
-                    className="icon-btn"
-                    aria-label="Choose gym equipment"
-                    onClick={() => setEquipmentOpen(true)}
-                  >
-                    <SlidersHorizontal size={18} />
-                  </button>
-                </div>
-                <div className="suggestion-list">
-                  {suggestions.map(({ exercise, reason }) => (
-                    <article key={exercise.id}>
-                      <span className="exercise-icon">
-                        <ExerciseVisual exercise={exercise} size={28} />
-                      </span>
-                      <div>
-                        <h4>{exercise.name}</h4>
-                        <p>
-                          {exercise.equipment} · {exercise.muscle}
-                        </p>
-                        <small>{reason}</small>
-                      </div>
-                      <button
-                        className="btn secondary"
-                        disabled={d.exercises.length >= 40}
-                        aria-label={`Add suggested ${exercise.name}`}
-                        onClick={() => addSuggested(exercise.id)}
-                      >
-                        <Plus size={16} />
-                        <span>Add</span>
-                      </button>
-                      <button
-                        className="icon-btn"
-                        aria-label={`Dismiss suggestion ${exercise.name}`}
-                        onClick={() =>
-                          onChange({
-                            ...d,
-                            dismissedSuggestions: [
-                              ...(d.dismissedSuggestions ?? []),
-                              exercise.id,
-                            ],
-                          })
-                        }
-                      >
-                        <X size={16} />
-                      </button>
-                    </article>
-                  ))}
-                </div>
-                {!suggestions.length && (
-                  <p className="suggestions-empty">
-                    {availableEquipment(s).length
-                      ? "No more suggestions."
-                      : "Select gym equipment for suggestions."}
-                  </p>
-                )}
-              </>
-            )}
+            {suggestionsOpen && suggestionContent}
           </div>
         </section>
+      )}
+      {!manual && suggestionsOpen && (
+        <Modal
+          title="Exercise suggestions"
+          className="session-suggestions-modal"
+          onClose={() => setSuggestionsFor(null)}
+        >
+          {suggestionContent}
+        </Modal>
       )}
       {manual && (
         <div className="workout-end">
@@ -1843,8 +2300,77 @@ export default function WorkoutLogger({
           )}
         </div>
       )}
+      {setMenuRow && setMenuName && (
+        <Modal
+          title={`${setMenuName} · Set ${setMenuIndex + 1}`}
+          className="workout-set-sheet"
+          onClose={() => setSetMenu(null)}
+        >
+          <label className="workout-set-type">
+            Set type
+            <select
+              value={setMenuRow.kind}
+              onChange={(event) =>
+                set(
+                  setMenuExerciseIndex,
+                  setMenuIndex,
+                  "kind",
+                  event.target.value,
+                )
+              }
+            >
+              {setKinds.map((kind) => (
+                <option key={kind.value} value={kind.value}>
+                  {kind.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {setMenuRow.done && nextUnloggedSet >= 0 && (
+            <button
+              type="button"
+              className="workout-set-action"
+              onClick={() => {
+                const nextId = setMenuExercise.sets[nextUnloggedSet].id;
+                enter(
+                  setMenuExerciseIndex,
+                  nextUnloggedSet,
+                  "weight",
+                  setMenuRow.weight,
+                );
+                setSetMenu(null);
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById(`entry-${nextId}`)
+                    ?.querySelector<HTMLSelectElement>(
+                      ".live-rep-picker > select",
+                    )
+                    ?.focus(),
+                );
+              }}
+            >
+              <ArrowRight size={16} aria-hidden="true" />
+              Copy weight to set {nextUnloggedSet + 1}
+            </button>
+          )}
+          {setMenuExercise.sets.length > 1 && (
+            <button
+              type="button"
+              className="workout-set-action danger-text"
+              title={`Remove ${setMenuName} set ${setMenuIndex + 1}`}
+              onClick={() => {
+                setSetMenu(null);
+                removeSet(setMenuExerciseIndex, setMenuIndex);
+              }}
+            >
+              <Trash2 size={16} aria-hidden="true" /> Remove set
+            </button>
+          )}
+        </Modal>
+      )}
       {picker !== null && (
         <ExercisePicker
+          intent={typeof picker === "number" ? "swap" : "add"}
           recentIds={recentExerciseIds(s.workouts)}
           key={picker}
           exercises={exercises}
@@ -1885,6 +2411,10 @@ export default function WorkoutLogger({
                       ),
                     ],
                   });
+                  if (!manual && additions.length) {
+                    setFocusedId(additions[0]);
+                    scrollToExercise(additions[0]);
+                  }
                   setPicker(null);
                   setError("");
                 }
@@ -1928,6 +2458,10 @@ export default function WorkoutLogger({
           excludeIds={d.exercises.map((e) => e.exerciseId)}
           onCreate={(exercise) => {
             onCreateExercise(exercise, picker);
+            if (!manual) {
+              setFocusedId(exercise.id);
+              scrollToExercise(exercise.id);
+            }
             setPicker(null);
             setError("");
           }}
@@ -1939,6 +2473,14 @@ export default function WorkoutLogger({
             try {
               if (d.exercises.some((e) => e.exerciseId === id)) return;
               if (typeof picker === "number") {
+                const original = d.exercises[picker];
+                const kept = original.sets.filter((row) => row.done).length;
+                const originalName =
+                  exercises.find((entry) => entry.id === original.exerciseId)
+                    ?.name ?? "Original exercise";
+                const replacementName =
+                  exercises.find((entry) => entry.id === id)?.name ??
+                  "replacement";
                 const next = editing
                   ? correctWorkoutExercise(s, d, picker, id)
                   : manual
@@ -1946,9 +2488,25 @@ export default function WorkoutLogger({
                     : swapWorkoutExercise(s, d, picker, id);
                 onChange(
                   next,
-                  `Swapped to ${exercises.find((e) => e.id === id)?.name}`,
+                  editing
+                    ? `Changed to ${replacementName} · entered sets preserved`
+                    : manual
+                      ? `Swapped to ${replacementName} · enter its actual sets`
+                      : kept
+                        ? `${kept} ${originalName} ${kept === 1 ? "set kept" : "sets kept"} · Continue with ${replacementName}`
+                        : `Swapped to ${replacementName}`,
                   "swap",
                 );
+                if (!manual) {
+                  setFocusedId(id);
+                  setFocusedExercise(null);
+                  setExpanded((previous) => {
+                    const value = { ...previous };
+                    delete value[id];
+                    return value;
+                  });
+                  scrollToExercise(id);
+                }
               } else
                 onChange({
                   ...d,
@@ -1974,43 +2532,60 @@ export default function WorkoutLogger({
       )}
       {!manual && (
         <div
-          className="workout-finish-banner"
+          className="workout-finish-banner session-action-bar"
           role="region"
           aria-label="Workout completion"
         >
-          <button
-            type="button"
-            className="btn secondary live-add-exercise"
-            disabled={d.exercises.length >= 40}
-            onClick={() => setPicker("add")}
-          >
-            <Plus size={15} />
-            Add exercise
-          </button>
-          <div className="workout-finish-copy">
-            {undoControl || (
-              <>
-                <strong className="banner-progress-full">
-                  {!allSets.length
-                    ? "Add exercises to begin"
-                    : completed === allSets.length
-                      ? "All entries logged"
-                      : `${completed} / ${allSets.length} entries logged`}
-                </strong>
-                <strong className="banner-progress-short">
-                  {completed}/{allSets.length} sets
-                </strong>
-              </>
+          {allSets.length > 0 && (
+            <div
+              className="session-progress"
+              role="progressbar"
+              aria-label="Workout sets completed"
+              aria-valuemin={0}
+              aria-valuemax={allSets.length}
+              aria-valuenow={completed}
+            >
+              <span
+                style={{ width: `${(completed / allSets.length) * 100}%` }}
+              />
+            </div>
+          )}
+          <div className="session-action-feedback">
+            {liveUndo ? (
+              undoControl
+            ) : d.autoRest && d.restEndsAt && completed < allSets.length ? (
+              <WorkoutRest
+                endsAt={d.restEndsAt}
+                onSkip={() => onChange({ ...d, restEndsAt: 0 })}
+                fallback={finishCount}
+              />
+            ) : (
+              finishCount
             )}
           </div>
-          <button
-            className="btn primary"
-            aria-label="Finish workout"
-            onClick={finish}
-          >
-            <Check size={16} />
-            Finish
-          </button>
+          <div className="session-end-actions">
+            <button
+              type="button"
+              className={
+                completed
+                  ? "text-btn session-stop"
+                  : "btn secondary danger-text session-stop"
+              }
+              aria-label="Stop workout"
+              onClick={onCancel}
+            >
+              {completed ? "Stop" : "Stop workout"}
+            </button>
+            {completed > 0 && (
+              <button
+                className="btn primary session-finish"
+                aria-label="Finish workout"
+                onClick={finish}
+              >
+                Finish
+              </button>
+            )}
+          </div>
         </div>
       )}
       {plateFor && (
@@ -2041,18 +2616,6 @@ export default function WorkoutLogger({
           unit={unit}
           onApply={onChange}
           onClose={() => setTargetFor(null)}
-        />
-      )}
-      {incrementFor && (
-        <ExerciseIncrement
-          state={s}
-          exerciseId={incrementFor}
-          name={
-            exercises.find((e) => e.id === incrementFor)?.name ?? "exercise"
-          }
-          unit={unit}
-          onPreferences={onPreferences}
-          onClose={() => setIncrementFor(null)}
         />
       )}
       {setupFor && (
