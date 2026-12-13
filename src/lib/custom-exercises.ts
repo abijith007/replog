@@ -36,6 +36,7 @@ export function createSessionExercise(
   exercise: Exercise,
   mode: "live" | "manual",
   slot: "add" | number,
+  replaceLoggedSets = false,
 ): AppState {
   const draft = mode === "live" ? state.draft : state.manualDraft;
   if (!draft) throw new Error("Open a workout before adding an exercise.");
@@ -78,6 +79,6 @@ export function createSessionExercise(
                 : [createWorkoutExercise(next, exercise.id)]),
             ],
           }
-        : swapWorkoutExercise(next, d, slot, exercise.id),
+        : swapWorkoutExercise(next, d, slot, exercise.id, replaceLoggedSets),
   };
 }

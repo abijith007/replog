@@ -38,7 +38,7 @@ describe("creating exercises from a workout picker", () => {
     ).toBe(true);
     expect(stateSchema.safeParse(next).success).toBe(true);
   });
-  it("can swap to a new custom exercise while preserving previously completed sets", () => {
+  it("replaces the logged slot when creating a custom movement after confirmation", () => {
     const state = initialState();
     state.draft = makeDraft(state, "lower-a");
     state.draft.exercises[0].sets[0] = {
@@ -47,13 +47,18 @@ describe("creating exercises from a workout picker", () => {
       reps: 6,
       done: true,
     };
-    const next = createSessionExercise(state, movement(), "live", 0);
-    expect(next.draft!.exercises[0].exerciseId).toBe("squat");
-    expect(next.draft!.exercises[0].sets).toHaveLength(1);
-    expect(next.draft!.exercises[1].exerciseId).toBe("v-squat-custom");
-    expect(next.draft!.exercises[1].sets.every((s) => s.weight === 0)).toBe(
-      true,
+    expect(() => createSessionExercise(state, movement(), "live", 0)).toThrow(
+      "Confirm",
     );
+    const next = createSessionExercise(state, movement(), "live", 0, true);
+    expect(next.draft!.exercises).toHaveLength(state.draft.exercises.length);
+    expect(next.draft!.exercises[0].exerciseId).toBe("v-squat-custom");
+    expect(next.draft!.exercises[1]).toBe(state.draft.exercises[1]);
+    expect(
+      next.draft!.exercises[0].sets.every(
+        (set) => !set.done && set.weight === 0,
+      ),
+    ).toBe(true);
   });
   it("adds to a manual entry without replacing its date, entered sets or live workout", () => {
     const state = initialState();

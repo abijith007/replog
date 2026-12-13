@@ -16,7 +16,8 @@ export function useWorkoutUndo(draft: Draft, save: (next: Draft) => void) {
     setHistory((old) => {
       const previous = old.at(-1);
       const continuous = previous && sameState(previous.after, draft);
-      const join = continuous && group && previous.group === group;
+      const join =
+        continuous && group && group !== "swap" && previous.group === group;
       return [
         ...(continuous ? (join ? old.slice(0, -1) : old) : []),
         { before: join ? previous.before : draft, after: next, label, group },

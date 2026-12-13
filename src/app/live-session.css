@@ -203,7 +203,10 @@
   font-size: 16px;
   cursor: pointer;
 }
-.app-shell .workout-page.session-layout .set-row.complete > .set-options-trigger {
+.app-shell
+  .workout-page.session-layout
+  .set-row.complete
+  > .set-options-trigger {
   color: var(--ink);
 }
 .set-row.complete > .set-options-trigger > svg {
@@ -229,7 +232,11 @@
 .app-shell .session-layout .live-rep-picker > svg {
   right: 5px;
 }
-.app-shell .session-layout .set-row.complete .workout-number :is(input, select) {
+.app-shell
+  .session-layout
+  .set-row.complete
+  .workout-number
+  :is(input, select) {
   background: var(--surface);
   border-color: var(--line);
 }
@@ -284,53 +291,104 @@
   font-size: 11px;
 }
 .app-shell .session-layout .live-exercise-tools {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 3px;
 }
 .app-shell .session-layout .live-exercise-tools > .add-set {
-  grid-area: 1 / 1;
   width: auto;
-  z-index: 1;
-  justify-content: start;
   margin: 0;
 }
-.app-shell .session-layout .live-exercise-tools > .exercise-cues {
-  grid-area: 1 / 1 / 2 / -1;
+.app-shell .session-layout .live-exercise-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 10px;
+  color: var(--muted);
+  font-size: 13px;
 }
-.app-shell .session-layout .exercise-cues:not([open]),
-.app-shell .session-layout .exercise-cues[open] {
-  display: block;
-  min-width: 0;
-  padding: 0;
-  margin: 0;
+
+.exercise-options-modal[open],
+.live-exercise-notes[open] {
+  width: min(420px, calc(100% - 16px));
 }
-.app-shell .session-layout .exercise-cues > summary {
+:is(.exercise-options-modal:has(.live-exercise-menu), .live-exercise-notes)
+  > .modal-head {
+  padding: 8px 16px;
+  align-items: center;
+}
+:is(.exercise-options-modal:has(.live-exercise-menu), .live-exercise-notes)
+  > .modal-head
+  h2 {
+  font-size: 17px;
+}
+:is(.exercise-options-modal:has(.live-exercise-menu), .live-exercise-notes)
+  > .modal-body {
+  padding: 8px 16px 14px;
+}
+.live-exercise-menu button,
+.live-exercise-menu-group > summary {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
+  width: 100%;
   min-height: 44px;
-  width: max-content;
-  padding: 7px 8px;
-  margin: 0 0 0 auto;
-  font-size: 12px;
-  line-height: 1.4;
+  gap: 10px;
+  padding: 8px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.live-exercise-menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.live-exercise-menu button.danger-text {
+  color: var(--theme-danger, var(--red));
+}
+.live-exercise-menu-quick button > svg:last-child,
+.live-exercise-menu-group summary > svg:last-child {
+  margin-left: auto;
   color: var(--muted);
-  list-style: none;
 }
-.app-shell .session-layout .exercise-cues > summary::-webkit-details-marker {
-  display: none;
-}
-.app-shell .session-layout .exercise-cues[open] {
-  padding: 0 8px 12px;
-}
-.app-shell .session-layout .exercise-cues[open] > summary svg {
+.live-exercise-menu-group[open] > summary > svg:last-child {
   transform: rotate(180deg);
 }
-.app-shell .session-layout .exercise-cues .exercise-more-tools {
-  font-size: 12px;
+.live-exercise-menu-group {
+  border-top: 1px solid var(--line);
+}
+.live-exercise-menu-group > summary {
+  list-style: none;
+  font-weight: 600;
+}
+.live-exercise-menu-group > summary::-webkit-details-marker {
+  display: none;
+}
+.live-exercise-menu .live-exercise-menu-group > div {
+  margin-left: 14px;
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+.live-exercise-menu-group > div > p {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.live-exercise-notes .exercise-notes-field {
+  margin-bottom: 10px;
+}
+.live-exercise-notes textarea {
+  min-height: 88px;
+  font-size: 16px;
+}
+.live-swap-confirm-actions {
+  margin: 0;
 }
 .exercise-notes-field {
   display: grid;
@@ -700,15 +758,21 @@
   border-radius: 50%;
   background: var(--muted);
 }
-:is(.workout-control-awake, .workout-auto-rest) input:checked + .workout-awake-track {
+:is(.workout-control-awake, .workout-auto-rest)
+  input:checked
+  + .workout-awake-track {
   background: var(--theme-accent, #a84f2c);
   border-color: transparent;
 }
-:is(.workout-control-awake, .workout-auto-rest) input:checked + .workout-awake-track::after {
+:is(.workout-control-awake, .workout-auto-rest)
+  input:checked
+  + .workout-awake-track::after {
   margin-inline-start: auto;
   background: var(--surface);
 }
-:is(.workout-control-awake, .workout-auto-rest) input:focus-visible + .workout-awake-track {
+:is(.workout-control-awake, .workout-auto-rest)
+  input:focus-visible
+  + .workout-awake-track {
   outline: 2px solid var(--focus, var(--green));
   outline-offset: 3px;
 }

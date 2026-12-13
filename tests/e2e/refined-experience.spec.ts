@@ -360,23 +360,22 @@ test("compact workout navigation, date-grouped history and Settings preserve ent
     page.getByLabel("Choose Bench Press set 1 weight", { exact: true }),
   ).toHaveValue("50");
   await page
-    .getByRole("button", { name: "Bench Press exercise options", exact: true })
+    .getByRole("button", { name: "More for Bench Press", exact: true })
     .click();
   await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Notes, cues & tools", exact: true })
+    .getByRole("dialog", { name: "Bench Press options", exact: true })
+    .getByRole("button", { name: "Notes & cues", exact: true })
     .click();
-  await expect(page.locator("#exercise-tools-bench")).toHaveAttribute(
-    "open",
-    "",
-  );
   await page
     .getByLabel("Bench Press form cues", { exact: true })
     .fill("Pause at the bottom");
   await expect
     .poll(async () => (await remote(page)).draft?.exercises[0].notes)
     .toBe("Pause at the bottom");
-  await page.locator("#exercise-tools-bench > summary").click();
+  await page
+    .getByRole("dialog", { name: "Bench Press notes", exact: true })
+    .getByRole("button", { name: "Close dialog", exact: true })
+    .click();
   await page.evaluate(() => scrollTo(0, 0));
   await screenshot(page, "compact-live-workout");
   await visitSection(page, "History");

@@ -2143,9 +2143,15 @@ export default function Forma() {
                 onPreferences={(patch) =>
                   update((s) => updatePreferences(s, patch))
                 }
-                onCreateExercise={(exercise, slot) =>
+                onCreateExercise={(exercise, slot, replaceLoggedSets) =>
                   update((s) =>
-                    createSessionExercise(s, exercise, "live", slot),
+                    createSessionExercise(
+                      s,
+                      exercise,
+                      "live",
+                      slot,
+                      replaceLoggedSets,
+                    ),
                   )
                 }
                 onExit={() => {

@@ -11,7 +11,7 @@ const origin = "http://127.0.0.1:3109";
 async function getState(page: Page): Promise<AppState> {
   return (await (await page.request.get("/api/state")).json()).state;
 }
-async function seed(page: Page, draft = true) {
+async function seed(page: Page, draft = true, logged = false) {
   const signup = await page.request.post("/api/auth/signup", {
     headers: { origin },
     data: {
@@ -34,11 +34,14 @@ async function seed(page: Page, draft = true) {
     state.routines[0].days = [2];
     state.routines[0].exercises = state.routines[0].exercises.slice(0, 1);
     state.draft = makeDraft(state, "upper-a");
-    state.draft.exercises[0].sets = state.draft.exercises[0].sets.map((s) => ({
-      ...s,
-      weight: 60,
-      reps: 8,
-    }));
+    state.draft.exercises[0].sets = state.draft.exercises[0].sets.map(
+      (s, index) => ({
+        ...s,
+        weight: 60,
+        reps: 8,
+        done: logged && index === 0,
+      }),
+    );
     state.workouts = [
       {
         id: randomUUID(),
@@ -76,13 +79,11 @@ async function seed(page: Page, draft = true) {
   ).toBeVisible();
 }
 async function saved(page: Page) {
-  await expect(page.locator(".sync-status")).toContainText(
-    "Synced",
-  );
+  await expect(page.locator(".sync-status")).toContainText("Synced");
 }
 async function chooseMachine(page: Page) {
   await page
-    .getByRole("button", { name: "Swap Bench Press", exact: true })
+    .getByRole("button", { name: "Swap exercise: Bench Press", exact: true })
     .click();
   await page
     .getByRole("dialog")
@@ -163,72 +164,62 @@ test("session swaps use their own history, keep the base routine, and update it 
   expect(after.workouts).toEqual(before.workouts);
 });
 
-test("swapping after a set keeps the logged movement and its completed sets", async ({
+test("the live exercise menu stays compact and a confirmed swap replaces the logged slot", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await seed(page);
+  await seed(page, true, true);
   await page.locator(".resume-banner").click();
+  const before = await getState(page);
+
   await page
-    .getByLabel("Choose Bench Press set 1 reps", { exact: true })
-    .selectOption("8");
-  await page
-    .getByLabel("Choose Bench Press set 1 weight", { exact: true })
-    .selectOption("60");
-  await page
-    .getByRole("button", { name: "Swap Bench Press", exact: true })
+    .getByRole("button", { name: "More for Bench Press", exact: true })
     .click();
-  await expect(page.getByRole("dialog")).toContainText("Your logged sets stay");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: /^Chest Press/ })
-    .click();
-  await saved(page);
-  await expect(
-    page.getByRole("link", { name: "Skip to content" }),
-  ).not.toBeFocused();
-  const s = await getState(page);
-  expect(s.draft!.exercises.map((e) => e.exerciseId)).toEqual([
-    "bench",
-    "chest-machine",
-  ]);
-  expect(s.draft!.exercises[0].sets).toHaveLength(1);
-  expect(s.draft!.exercises[0].sets[0]).toMatchObject({
-    weight: 60,
-    reps: 8,
-    done: true,
-  });
-  expect(s.draft!.exercises[1].sets.every((set) => !set.done)).toBe(true);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await page.screenshot({
-    path: join(tmpdir(), "forma-swapping-mobile.png"),
-    fullPage: true,
-  });
-  const benchAccordion = page.getByRole("button", {
-    name: "Bench Press",
+  const menu = page.getByRole("dialog", {
+    name: "Bench Press options",
     exact: true,
   });
-  if ((await benchAccordion.getAttribute("aria-expanded")) === "false")
-    await benchAccordion.click();
-  await page
-    .getByRole("button", { name: "Remove Bench Press", exact: true })
+  await expect(
+    menu.getByRole("button", { name: "History", exact: true }),
+  ).toBeVisible();
+  await expect(
+    menu.getByRole("button", { name: "Remove Bench Press", exact: true }),
+  ).toBeHidden();
+  await menu.getByRole("button", { name: "Notes & cues", exact: true }).click();
+  const notes = page.getByRole("dialog", {
+    name: "Bench Press notes",
+    exact: true,
+  });
+  await expect(notes.getByLabel("Bench Press form cues")).toBeVisible();
+  await notes
+    .getByRole("button", { name: "Close dialog", exact: true })
     .click();
-  await expect(page.getByRole("dialog")).toContainText(
-    "Remove logged exercise?",
-  );
-  await page
+
+  await chooseMachine(page);
+  const confirm = page.getByRole("dialog", {
+    name: "Replace logged exercise?",
+    exact: true,
+  });
+  await confirm
     .getByRole("button", { name: "Keep exercise", exact: true })
     .click();
-  await page.reload();
-  await page.locator(".resume-banner").click();
-  await expect(page.locator("#movement-bench .set-row").first()).toHaveClass(
-    /complete/,
-  );
+  expect((await getState(page)).draft).toEqual(before.draft);
+
+  await chooseMachine(page);
+  await confirm
+    .getByRole("button", { name: "Replace exercise", exact: true })
+    .click();
+  await expect(page.locator("#movement-chest-machine")).toBeVisible();
+  await expect(page.locator("#movement-bench")).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      (await getState(page)).draft?.exercises.map((e) => e.exerciseId),
+    )
+    .toEqual(["chest-machine"]);
+  await page.getByRole("button", { name: "Undo swap", exact: true }).click();
+  await expect
+    .poll(async () => (await getState(page)).draft?.exercises[0].sets[0].done)
+    .toBe(true);
 });
 
 test("sets up the named five-day split with empty flexible routines and keeps the previous library", async ({

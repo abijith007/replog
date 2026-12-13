@@ -101,22 +101,22 @@ describe("flexible weekly exercise lineups", () => {
     const next = swapWorkoutExercise(state, state.draft!, 0, "chest-machine");
     expect(next.exercises[0].sets.every((s) => s.weight === 0)).toBe(true);
   });
-  it("retains completed sets on their real movement and inserts the replacement after them", () => {
+  it("requires confirmation and then replaces a logged movement in place", () => {
     const state = stateWithDraft();
-    const original = state.draft!.exercises[0];
+    const draft = state.draft!;
+    const original = draft.exercises[0];
     original.sets[0] = { ...original.sets[0], done: true, weight: 60, reps: 8 };
-    const next = swapWorkoutExercise(state, state.draft!, 0, "chest-machine");
-    expect(next.exercises[0].exerciseId).toBe("bench");
-    expect(next.exercises[0].sets).toEqual([original.sets[0]]);
-    expect(next.exercises[1].exerciseId).toBe("chest-machine");
-    expect(next.exercises[1].sets.every((s) => !s.done)).toBe(true);
-    expect(next.exercises[2]).toBe(state.draft!.exercises[1]);
+    expect(() => swapWorkoutExercise(state, draft, 0, "chest-machine")).toThrow(
+      "Confirm",
+    );
+    const next = swapWorkoutExercise(state, draft, 0, "chest-machine", true);
+    expect(next.exercises).toHaveLength(draft.exercises.length);
+    expect(next.exercises[0].exerciseId).toBe("chest-machine");
     expect(
-      validateReferences(
-        { ...state, draft: next },
-        EXERCISES.map((e) => e.id),
-      ),
+      next.exercises[0].sets.every((set) => !set.done && set.reps === 0),
     ).toBe(true);
+    expect(next.exercises[1]).toBe(draft.exercises[1]);
+    expect(original.sets[0].done).toBe(true);
   });
   it("refuses duplicates and unknown exercises without modifying the draft", () => {
     const state = stateWithDraft();

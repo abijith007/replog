@@ -104,6 +104,7 @@ export function swapWorkoutExercise(
   draft: Draft,
   index: number,
   exerciseId: string,
+  replaceLoggedSets = false,
 ): Draft {
   const source = draft.exercises[index];
   if (!source || source.exerciseId === exerciseId) return draft;
@@ -113,6 +114,9 @@ export function swapWorkoutExercise(
     throw new Error("Choose an exercise from the library.");
   if (draft.exercises.some((e) => e.exerciseId === exerciseId))
     throw new Error("That exercise is already in this workout.");
+  if (!replaceLoggedSets && source.sets.some((set) => set.done)) {
+    throw new Error("Confirm replacing this exercise and its logged sets.");
+  }
   const target = sessionTarget(state, draft, source) ?? {
     sets: Math.min(20, source.sets.length),
     repMin: 8,
@@ -124,19 +128,10 @@ export function swapWorkoutExercise(
     ...(source.unit ? { unit: source.unit } : {}),
     ...(source.supersetId ? { supersetId: source.supersetId } : {}),
   };
-  const completed = source.sets.filter((set) => set.done);
-  if (completed.length && draft.exercises.length >= 40)
-    throw new Error(
-      "This workout already has 40 exercises. Remove an unused exercise before swapping.",
-    );
   return {
     ...draft,
-    exercises: draft.exercises.flatMap((exercise, i) =>
-      i !== index
-        ? [exercise]
-        : completed.length
-          ? [{ ...source, sets: completed }, replacement]
-          : [replacement],
+    exercises: draft.exercises.map((exercise, i) =>
+      i === index ? replacement : exercise,
     ),
   };
 }
