@@ -3,6 +3,7 @@ import ManualEntryActions from "./manual-entry-actions";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays,
+  SlidersHorizontal,
   ChevronLeft,
   ChevronRight,
   Footprints,
@@ -159,7 +160,6 @@ export default function HistoryView({
             draft={state.manualDraft}
             onOpen={() => onLog()}
             onDiscard={onDiscardEntry}
-            primary
           />
           <button
             className="icon-btn"
@@ -206,7 +206,7 @@ export default function HistoryView({
       <div className="history-search-controls">
         <SearchField
           label="Search workout history"
-          placeholder="Search history"
+          placeholder="Search workouts"
           value={query}
           onChange={(v) => {
             setQuery(v);
@@ -225,13 +225,13 @@ export default function HistoryView({
           )}
           <label className="history-month-picker">
             <span>
-              <CalendarDays size={15} aria-hidden="true" />
+              <SlidersHorizontal size={15} aria-hidden="true" />
               {filterMonth
                 ? new Date(filterMonth + "-01T12:00:00").toLocaleDateString(
                     undefined,
                     { month: "short", year: "numeric" },
                   )
-                : "All dates"}
+                : "Filter"}
             </span>
             <input
               type="month"

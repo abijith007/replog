@@ -1,5 +1,5 @@
 "use client";
-import { hasManualEntry } from "@/lib/manual-workouts";
+import ManualEntryActions from "./manual-entry-actions";
 import { performanceEligible } from "@/lib/workout-context";
 import ExerciseVisual from "./exercise-visual";
 import { exercisePriority } from "@/lib/routine-priority";
@@ -88,6 +88,7 @@ export function RoutinesView({
   onImport,
   onEmpty,
   onLog,
+  onDiscardEntry,
   onExercises,
   onPlan,
   onPlanDay,
@@ -96,9 +97,10 @@ export function RoutinesView({
 }: {
   state: AppState;
   exercises: Exercise[];
-  start: (id: string) => void;
+  start: (id: string, plannedSessionId?: string) => void;
   onEmpty: () => void;
   onLog: () => void;
+  onDiscardEntry: () => void;
   onExercises: () => void;
   onPlan: () => void;
   onPlanDay: (date: string) => void;
@@ -115,160 +117,203 @@ export function RoutinesView({
 }) {
   const importFile = useRef<HTMLInputElement>(null);
   const cursor = useWorkoutPosition(s.draft);
-  const resumeEntry = hasManualEntry(s.manualDraft);
   const resume = workoutResumeSummary(s.draft, exercises, cursor.position);
   const [tools, setTools] = useState(false);
   const order = rotationOrder(s.routines, planningFor(s));
+  const planned = nextPlannedSession(s);
   const pos = Math.max(
     0,
-    order.findIndex((r) => r.id === nextPlannedSession(s)?.routine.id),
+    order.findIndex((r) => r.id === planned?.routine.id),
   );
   const queue = order.slice(pos).concat(order.slice(0, pos));
-  const routineCard = (r: Routine) => (
-    <article className="card routine-card" key={r.id}>
-      <div className="routine-content">
-        <details className="routine-options">
-          <summary>
-            <h2 className="routine-card-title" aria-label={r.name}>
-              <span className="routine-title-line">
-                <ChevronRight size={15} aria-hidden="true" />
-                <span>{r.name}</span>
-              </span>
-              <span className="routine-card-meta">
-                {queue.includes(r)
-                  ? queue[0] === r
-                    ? "Up next"
-                    : "In rotation"
-                  : r.days.length
-                    ? [...r.days]
-                        .sort((a, b) => a - b)
-                        .map(
-                          (day) =>
-                            ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][
-                              day
-                            ],
-                        )
-                        .join(", ")
-                    : "Flexible"}
-                {" · "}
-                {r.exercises.length}{" "}
-                {r.exercises.length === 1 ? "exercise" : "exercises"}
-              </span>
-              {r.exercises.length > 0 && (
-                <span className="routine-lineup-preview">
-                  <span className="routine-preview-names">
-                    {r.exercises
-                      .slice(0, 3)
-                      .map(
-                        (entry) =>
-                          exercises.find(
-                            (exercise) => exercise.id === entry.exerciseId,
-                          )?.name ?? "Saved exercise",
-                      )
-                      .join(" · ")}
-                  </span>
-                  {r.exercises.length > 3 && (
-                    <span className="routine-more-count">
-                      +{r.exercises.length - 3} more
-                    </span>
-                  )}
-                </span>
-              )}
-            </h2>
-          </summary>
-          {r.exercises.length > 0 && (
-            <div className="routine-preview">
-              {r.exercises.map((entry, index) => {
-                const exercise = exercises.find(
-                  (item) => item.id === entry.exerciseId,
-                );
-                return (
-                  <div key={entry.exerciseId}>
-                    <span>
-                      {exercise?.name ?? "Saved exercise"}
-                      <small className="routine-priority">
-                        {exercisePriority(entry, exercise, index) ===
-                        "essential"
-                          ? "Essential"
-                          : "Optional"}
-                      </small>
-                    </span>
-                    <b>
-                      {exercise?.tracking === "cardio"
-                        ? entry.duration
-                          ? `${num(entry.duration / 60)} min target`
-                          : "Time & distance"
-                        : entry.duration
-                          ? `${entry.sets} holds · ${entry.duration} sec`
-                          : `${entry.sets} × ${entry.repMin}–${entry.repMax}`}
-                    </b>
-                  </div>
-                );
-              })}
-            </div>
+  const next = !s.draft && s.routines.find((r) => r.id === planned?.routine.id);
+  const previewRef = useRef<HTMLDetailsElement>(null);
+  const featuredId = next ? next.id : undefined;
+  useEffect(() => {
+    if (previewRef.current)
+      previewRef.current.open = window.matchMedia(
+        "(min-width: 1050px)",
+      ).matches;
+  }, [featuredId]);
+  const scheduled = queue.length
+    ? queue
+    : s.routines.filter((r) => r.days.length);
+  const primary = scheduled.length ? scheduled : s.routines;
+  const ordered =
+    next && !queue.length && primary.includes(next)
+      ? primary
+          .slice(primary.indexOf(next))
+          .concat(primary.slice(0, primary.indexOf(next)))
+      : primary;
+  const upcoming = ordered.filter((r) => r !== next);
+  const others = s.routines.filter((r) => !primary.includes(r) && r !== next);
+  const last =
+    next &&
+    s.workouts
+      .filter((w) => !w.sample && w.routineId === next.id)
+      .sort((a, b) => b.completedAt.localeCompare(a.completedAt))[0];
+  const routineCard = (r: Routine, index: number) => {
+    const featured = r === next;
+    const sets = r.exercises.reduce((sum, e) => sum + e.sets, 0);
+    const meta = (
+      <span className="launch-meta">
+        {r.exercises.length}{" "}
+        {r.exercises.length === 1 ? "exercise" : "exercises"} · {sets}{" "}
+        {sets === 1 ? "set" : "sets"}
+        {featured &&
+          last &&
+          last.durationRecorded !== false &&
+          last.duration >= 60 && (
+            <> · Last time {Math.round(last.duration / 60)} min</>
           )}
-          {r.description && <p>{r.description}</p>}
-          <div className="routine-secondary-tools">
+      </span>
+    );
+    return (
+      <article
+        className={featured ? "launch-feature" : "launch-item"}
+        key={r.id}
+      >
+        {featured && (
+          <>
+            <div className="launch-label">
+              {queue.length ? "Next in rotation" : "Next session"}{" "}
+              {queue.length ? (
+                <Repeat2 size={17} />
+              ) : (
+                <CalendarDays size={17} />
+              )}
+            </div>
+            <h2>{r.name}</h2>
+            {meta}
             <button
-              className="text-btn routine-edit"
-              aria-label={`Edit ${r.name}`}
-              onClick={() => edit(r)}
+              className="btn primary launch-start"
+              onClick={() => start(r.id, planned?.id)}
             >
-              <Pencil size={14} /> Edit routine
+              <Play size={16} />
+              Start workout
             </button>
-            {r.exercises.length > 0 && (
-              <button className="text-btn" onClick={() => onShort(r.id)}>
-                <Clock3 size={15} /> Short workout
+          </>
+        )}
+        <details
+          className="launch-preview"
+          ref={featured ? previewRef : undefined}
+        >
+          <summary aria-label={featured ? "Preview " + r.name : r.name}>
+            {featured ? (
+              <>
+                <span>Preview</span>
+                <span>Hide</span>
+              </>
+            ) : (
+              <>
+                <span className="launch-number">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <span>
+                  <strong>{r.name}</strong>
+                  {meta}
+                </span>
+                <ChevronRight size={16} />
+              </>
+            )}
+          </summary>
+          <div className="routine-options">
+            {!featured && !s.draft && (
+              <button
+                className="btn secondary launch-other"
+                onClick={() => start(r.id)}
+              >
+                <Play size={15} />
+                Start {r.name}
               </button>
             )}
-            <button className="text-btn" onClick={() => onHistory(r.id)}>
-              Version history
-            </button>
-          </div>
-          <button
-            className="routine-variations-link"
-            onClick={() => onVariations(r.id)}
-          >
-            <Copy size={15} />
-            {r.variations?.length
-              ? `${r.variations.length} saved variations`
-              : "Create a variation"}
-            <ArrowRight size={14} />
-          </button>
-          <div className="routine-card-footer">
+            {r.exercises.length > 0 && (
+              <div className="routine-preview">
+                {r.exercises.map((entry, index) => {
+                  const exercise = exercises.find(
+                    (item) => item.id === entry.exerciseId,
+                  );
+                  return (
+                    <div key={entry.exerciseId}>
+                      <span>
+                        {exercise?.name ?? "Saved exercise"}
+                        <small className="routine-priority">
+                          {exercisePriority(entry, exercise, index) ===
+                          "essential"
+                            ? "Essential"
+                            : "Optional"}
+                        </small>
+                      </span>
+                      <b>
+                        {exercise?.tracking === "cardio"
+                          ? entry.duration
+                            ? `${num(entry.duration / 60)} min target`
+                            : "Time & distance"
+                          : entry.duration
+                            ? `${entry.sets} holds · ${entry.duration} sec`
+                            : `${entry.sets} × ${entry.repMin}–${entry.repMax}`}
+                      </b>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {r.description && <p>{r.description}</p>}
+            <div className="routine-secondary-tools">
+              <button
+                className="text-btn routine-edit"
+                aria-label={`Edit ${r.name}`}
+                onClick={() => edit(r)}
+              >
+                <Pencil size={14} /> Edit routine
+              </button>
+              {r.exercises.length > 0 && (
+                <button className="text-btn" onClick={() => onShort(r.id)}>
+                  <Clock3 size={15} /> Short workout
+                </button>
+              )}
+              <button className="text-btn" onClick={() => onHistory(r.id)}>
+                Version history
+              </button>
+            </div>
             <button
-              className="btn secondary danger-text"
-              aria-label={`Delete ${r.name}`}
-              onClick={() => remove(r)}
+              className="routine-variations-link"
+              onClick={() => onVariations(r.id)}
             >
-              <Trash2 size={14} /> Delete
+              <Copy size={15} />
+              {r.variations?.length
+                ? `${r.variations.length} saved variations`
+                : "Create a variation"}
+              <ArrowRight size={14} />
             </button>
-            <button
-              className="icon-btn"
-              aria-label={`Share ${r.name}`}
-              onClick={() => onShare(r)}
-            >
-              <Share2 size={17} />
-            </button>
-            <button
-              className="icon-btn"
-              aria-label={`Duplicate ${r.name}`}
-              onClick={() => copy(r)}
-            >
-              <Copy size={17} />
-            </button>
+            <div className="routine-card-footer">
+              <button
+                className="btn secondary danger-text"
+                aria-label={`Delete ${r.name}`}
+                onClick={() => remove(r)}
+              >
+                <Trash2 size={14} /> Delete
+              </button>
+              <button
+                className="icon-btn"
+                aria-label={`Share ${r.name}`}
+                onClick={() => onShare(r)}
+              >
+                <Share2 size={17} />
+              </button>
+              <button
+                className="icon-btn"
+                aria-label={`Duplicate ${r.name}`}
+                onClick={() => copy(r)}
+              >
+                <Copy size={17} />
+              </button>
+            </div>
           </div>
         </details>
-        <button
-          className="btn primary routine-start"
-          aria-label="Start routine"
-          onClick={() => start(r.id)}
-        >
-          <Play size={14} fill="currentColor" /> Start
-        </button>
-      </div>
-    </article>
-  );
+      </article>
+    );
+  };
   return (
     <>
       <div className="intro-row workout-hub-heading">
@@ -280,9 +325,13 @@ export function RoutinesView({
           </h1>
         </div>
         <div className="hub-routine-actions">
-          <button className="btn secondary" onClick={() => edit()}>
+          <button
+            className="btn secondary"
+            aria-label="Create routine"
+            onClick={() => edit()}
+          >
             <Plus size={16} />
-            Create routine
+            Routine
           </button>
           <button
             className="icon-btn"
@@ -293,58 +342,87 @@ export function RoutinesView({
           </button>
         </div>
       </div>
-      <div className="workout-hub-start">
-        <button
-          className="btn primary workout-launch-primary"
-          onClick={onEmpty}
-          aria-label={s.draft ? "Resume workout" : "Start empty workout"}
-        >
-          <Play size={17} />
-          <span className="launcher-label-full">
-            {s.draft ? "Resume workout" : "Start empty workout"}
-          </span>
-          <span className="launcher-label-short" aria-hidden="true">
-            {s.draft ? "Resume" : "Start empty"}
-          </span>
-          <ArrowRight size={17} />
-        </button>
-        <button
-          className="btn secondary"
-          onClick={onLog}
-          aria-label={resumeEntry ? "Resume draft" : "Log completed workout"}
-        >
-          {resumeEntry ? <Pencil size={16} /> : <Plus size={16} />}
-          <span className="launcher-label-full">
-            {resumeEntry ? "Resume draft" : "Log completed workout"}
-          </span>
-          <span className="launcher-label-short" aria-hidden="true">
-            {resumeEntry ? "Resume draft" : "Log completed"}
-          </span>
-        </button>
-      </div>
-      {resume && (
-        <p
-          className="workout-resume-context"
-          aria-label="Workout resume position"
-        >
-          {s.draft!.name} · {resume.label} · {resume.completed}/{resume.total}{" "}
-          sets logged
-        </p>
-      )}
-      <div className="workout-hub-library">
-        <strong>
-          My routines <span>{s.routines.length}</span>
-        </strong>
-        <div className="workout-library-links">
-          <button
-            className="text-btn"
-            aria-label="Training plan"
-            onClick={onPlan}
-          >
-            <CalendarDays size={14} aria-hidden="true" /> Plan
-          </button>
-          <button className="text-btn" onClick={onExercises}>
-            Exercise library <ArrowRight size={14} aria-hidden="true" />
+      <div className="launch-layout">
+        <div className="launch-actions">
+          {next && routineCard(next, 0)}
+          {s.draft && (
+            <section className="launch-resume">
+              <div className="launch-label">In progress</div>
+              <h2>{s.draft.name}</h2>
+              {resume && (
+                <p className="launch-meta">
+                  {resume.label} · {resume.completed}/{resume.total} sets logged
+                </p>
+              )}
+              <button className="btn primary" onClick={onEmpty}>
+                <Play size={16} />
+                Resume workout
+              </button>
+            </section>
+          )}
+          <div className="launch-pair">
+            {!s.draft && (
+              <button
+                className={next ? "btn secondary" : "btn primary"}
+                onClick={onEmpty}
+                aria-label="Start empty workout"
+              >
+                <Plus size={16} />
+                Start empty
+              </button>
+            )}
+            <ManualEntryActions
+              draft={s.manualDraft}
+              onOpen={onLog}
+              onDiscard={onDiscardEntry}
+            />
+          </div>
+          {!queue.length && (
+            <div className="launch-calendar">
+              <TrainingCalendar
+                state={s}
+                day={onPlanDay}
+                onEdit={onPlan}
+                compact
+                vertical
+              />
+            </div>
+          )}
+        </div>
+        <div className="launch-library">
+          <div className="launch-heading">
+            <h2>
+              {next && upcoming.length
+                ? queue.length
+                  ? "Up next"
+                  : "Other routines"
+                : "My routines"}
+            </h2>
+            <button className="text-btn" onClick={onPlan}>
+              {queue.length ? "Edit rotation" : "Edit plan"}
+              <ChevronRight size={15} />
+            </button>
+          </div>
+          {!!upcoming.length && (
+            <div className="launch-list">
+              {upcoming.map((r, i) => routineCard(r, i + (next ? 1 : 0)))}
+            </div>
+          )}
+          {!s.routines.length && (
+            <button className="btn secondary" onClick={() => edit()}>
+              <Plus size={16} />
+              Create your first routine
+            </button>
+          )}
+          {!!others.length && (
+            <details className="routine-library">
+              <summary>Other routines ({others.length})</summary>
+              <div className="launch-list">{others.map(routineCard)}</div>
+            </details>
+          )}
+          <button className="btn secondary" onClick={onExercises}>
+            <Dumbbell size={16} />
+            Exercise library
           </button>
         </div>
       </div>
@@ -401,61 +479,6 @@ export function RoutinesView({
           </div>
         </Modal>
       )}
-      <div className="workout-hub-grid">
-        <div className="workout-hub-routine-list">
-          <div className="routine-grid">
-            {(queue.length
-              ? queue
-              : s.routines.some((r) => r.days.length)
-                ? s.routines.filter((r) => r.days.length)
-                : s.routines
-            ).map(routineCard)}
-          </div>
-          {s.routines.some((r) => r.days.length) &&
-            s.routines.some((r) => !r.days.length) && (
-              <details className="routine-library">
-                <summary>
-                  Other routines{" "}
-                  <span>{s.routines.filter((r) => !r.days.length).length}</span>
-                </summary>
-                <p>Unscheduled routines.</p>
-                <div className="routine-grid">
-                  {s.routines.filter((r) => !r.days.length).map(routineCard)}
-                </div>
-              </details>
-            )}
-        </div>
-        <aside className="workout-hub-plan" aria-label="Training plan">
-          {queue.length ? (
-            <section className="card pt-rotation">
-              <div className="pt-head">
-                <strong>Routine order</strong>
-                <button className="text-btn" onClick={onPlan}>
-                  Edit plan
-                </button>
-              </div>
-              {queue.map((r, i) => (
-                <button key={r.id} onClick={() => edit(r)}>
-                  <span>{i + 1}</span>
-                  <b>{r.name}</b>
-                  <small>
-                    {i ? r.exercises.length + " exercises" : "Up next"}
-                  </small>
-                  <ChevronRight size={15} />
-                </button>
-              ))}
-            </section>
-          ) : (
-            <TrainingCalendar
-              state={s}
-              day={onPlanDay}
-              onEdit={onPlan}
-              compact
-              vertical
-            />
-          )}
-        </aside>
-      </div>
     </>
   );
 }
@@ -843,7 +866,7 @@ export function ProgressView({
           )}
           {
             <button
-              className="btn primary progress-quick-weight"
+              className="btn secondary progress-quick-weight"
               onClick={() => onMeasurement()}
             >
               <Plus size={15} /> Log weight

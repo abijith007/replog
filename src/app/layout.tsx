@@ -33,6 +33,7 @@ import "./history-refinement.css";
 import "./visual-progress.css";
 import "./workspace-layout.css";
 import "./paired-trend.css";
+import "./workspace.css";
 import { APP_NAME, APP_DESCRIPTION } from "@/lib/brand";
 export const metadata: Metadata = {
   title: `${APP_NAME} — Workout Tracker`,

@@ -458,6 +458,9 @@ export default function Dashboard({
                       <strong>
                         {steps.today === null ? "—" : num(steps.today)}
                       </strong>
+                      <small className="metric-context">
+                        Goal {num(steps.goal)}
+                      </small>
                     </span>
                     <Plus size={16} />
                   </button>
@@ -478,6 +481,11 @@ export default function Dashboard({
                           "—"
                         )}
                       </strong>
+                      <small className="metric-context">
+                        {strength.average === null
+                          ? "Log weight"
+                          : `7-day avg ${num(toDisplay(strength.average, weightUnit), 1)}`}
+                      </small>
                     </span>
                     <Plus size={16} />
                   </button>

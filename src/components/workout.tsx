@@ -36,6 +36,7 @@ import {
   X,
   TrendingUp,
   Repeat2,
+  Copy,
   Link2,
   SlidersHorizontal,
   Activity,
@@ -90,7 +91,7 @@ import {
   isBodyweightExercise,
 } from "@/lib/exercise-load";
 import { cappedRepTarget } from "@/lib/rep-targets";
-import { exercisePriority } from "@/lib/routine-priority";
+
 import EquipmentOptions from "./equipment-options";
 import PlateCalculator from "./plate-calculator";
 import ProgressionTargets from "./progression-targets";
@@ -873,7 +874,9 @@ export default function WorkoutLogger({
     undoAction?.group === "swap" || filledLastWeights || pendingRemoval;
   const finishCount = (
     <span className="session-finish-count">
-      {completed} of {allSets.length} sets logged
+      {cardioOnly
+        ? `${num(cardioSeconds / 60, 1)} min cardio`
+        : `${num(toDisplay(workingVolume, unit))} ${unitLabel(unit)} logged`}
     </span>
   );
   const inlineUnitExerciseId = focusMode
@@ -1101,10 +1104,7 @@ export default function WorkoutLogger({
               >
                 <ArrowLeft size={18} />
               </button>
-              <h1 className="eyebrow live-workout-label">
-                <span className="live-dot" />
-                Workout in progress
-              </h1>
+              <h1 className="eyebrow live-workout-label">{d.name}</h1>
               <span className="live-workout-save">{saveStatus}</span>
               <button
                 className="icon-btn logger-controls-more"
@@ -1125,6 +1125,9 @@ export default function WorkoutLogger({
         {!manual && (
           <div className="live-session-meta">
             <WorkoutElapsed startedAt={d.startedAt} />
+            <span className="live-counter">
+              {completed} / {allSets.length} sets
+            </span>
             {d.exercises.length > 0 && (
               <button
                 type="button"
@@ -1133,7 +1136,7 @@ export default function WorkoutLogger({
                 disabled={d.exercises.length >= 40}
                 onClick={() => setPicker("add")}
               >
-                <Plus size={15} /> Add exercise
+                <Plus size={15} /> Exercise
               </button>
             )}
           </div>
@@ -1689,7 +1692,11 @@ export default function WorkoutLogger({
           <button
             type="button"
             className="icon-btn exercise-options-trigger"
-            aria-label={`${exercise.name} exercise options`}
+            aria-label={
+              manual
+                ? `${exercise.name} exercise options`
+                : `More for ${exercise.name}`
+            }
             aria-haspopup="dialog"
             onClick={() => setExerciseMenu(e.exerciseId)}
           >
@@ -1770,16 +1777,8 @@ export default function WorkoutLogger({
                       setFocusedExercise(null);
                     }}
                   >
-                    {!manual && (
-                      <span
-                        className="session-exercise-thumbnail"
-                        aria-hidden="true"
-                      >
-                        <ExerciseVisual exercise={exercise} size={24} />
-                      </span>
-                    )}
                     <span className="exercise-name">{exercise.name}</span>
-                    {!manual && (
+                    {!manual && (collapsed || complete) && (
                       <span
                         className="exercise-done-count"
                         data-complete={complete}
@@ -1808,21 +1807,6 @@ export default function WorkoutLogger({
                       {timed ? "holds" : cardio ? "intervals" : "sets"}
                     </span>
                   )}
-                  {!manual && (
-                    <span
-                      className="exercise-priority"
-                      data-priority={exercisePriority(
-                        target ?? {},
-                        exercise,
-                        i,
-                      )}
-                    >
-                      {exercisePriority(target ?? {}, exercise, i) ===
-                      "essential"
-                        ? "Essential"
-                        : "Optional"}
-                    </span>
-                  )}
                 </p>
               </div>
               <div
@@ -1848,9 +1832,9 @@ export default function WorkoutLogger({
                     setPicker({ exerciseId: e.exerciseId });
                   }}
                 >
-                  <Repeat2 size={16} /> {manual ? "Swap" : "Swap exercise"}
+                  <Repeat2 size={16} /> Swap
                 </button>
-                {manual && exerciseOptions}
+                {exerciseOptions}
               </div>
             </div>
             <div
@@ -2047,8 +2031,8 @@ export default function WorkoutLogger({
                   {" "}
                   <div className="set-table">
                     <div className="set-table-head">
-                      <span>SET</span>
-                      {blankWeights.length > 0 ? (
+                      <span>{manual ? "SET" : "Set"}</span>
+                      {manual && blankWeights.length > 0 ? (
                         <button
                           type="button"
                           className="set-fill-weights"
@@ -2060,18 +2044,20 @@ export default function WorkoutLogger({
                           weights
                         </button>
                       ) : (
-                        <span>{manual ? "PREVIOUS" : "LAST SET"}</span>
+                        <span>{manual ? "PREVIOUS" : "Last"}</span>
                       )}
                       <span className="set-weight-heading">
                         {bodyweight ? <small>ADDED</small> : null}
                         {inlineUnitExerciseId === e.exerciseId
                           ? weightUnitControl
-                          : unitLabel(exerciseUnit).toUpperCase()}
+                          : manual
+                            ? unitLabel(exerciseUnit).toUpperCase()
+                            : unitLabel(exerciseUnit)}
                         {exercise.equipment === "Dumbbell" ? (
                           <small>EACH</small>
                         ) : null}
                       </span>
-                      <span>REPS</span>
+                      <span>{manual ? "REPS" : "Reps"}</span>
                       {manual && <span className="set-actions-heading"></span>}
                     </div>
                     {e.sets.map((v, j) => (
@@ -2407,15 +2393,18 @@ export default function WorkoutLogger({
                     <p>{exercise.instructions}</p>
                   </details>
                 ) : (
-                  <button
-                    type="button"
-                    className="text-btn live-exercise-more"
-                    aria-label={`More for ${exercise.name}`}
-                    aria-haspopup="dialog"
-                    onClick={() => setExerciseMenu(e.exerciseId)}
-                  >
-                    More <MoreHorizontal size={16} aria-hidden="true" />
-                  </button>
+                  !timed &&
+                  !cardio &&
+                  blankWeights.length > 0 && (
+                    <button
+                      type="button"
+                      className="text-btn live-fill-last"
+                      aria-label={`Use last weights for ${exercise.name}`}
+                      onClick={() => fillLastWeights(i, blankWeights)}
+                    >
+                      <Copy size={14} /> Use last weights
+                    </button>
+                  )
                 )}
               </div>
             </div>

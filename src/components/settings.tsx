@@ -50,13 +50,21 @@ function SettingsSection({
   title: string;
   summary: string;
   icon: typeof Dumbbell;
-  reveal?: boolean;
+  reveal?: boolean | "gym";
   children: ReactNode;
 }) {
   const [open, setOpen] = useViewState(`settings-section-${id}`, false);
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    if (reveal) setOpen(true);
+    if (!reveal) return;
+    setOpen(true);
+    const frame = requestAnimationFrame(() => {
+      const section = ref.current;
+      const destination =
+        reveal === "gym" ? section?.querySelector(".gym-profiles") : section;
+      destination?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [reveal, setOpen]);
   useEffect(() => {
     function revealAnchor() {
@@ -97,7 +105,7 @@ function SettingsSection({
 
 export default function Settings({
   user,
-  revealAccount,
+  target,
   onProfile,
   state: s,
   onUpdate,
@@ -116,7 +124,7 @@ export default function Settings({
   onGyms,
 }: {
   user: User;
-  revealAccount?: boolean;
+  target?: string;
   onProfile: (user: User) => void;
   state: AppState;
   onUpdate: (patch: Partial<AppState["settings"]>) => void;
@@ -206,6 +214,7 @@ export default function Settings({
           </SettingsSection>
           <SettingsSection
             id="units"
+            reveal={target === "units"}
             title="Units & display"
             icon={Scale}
             summary={`Workouts ${unitLabel(s.settings.unit)} · Weight ${unitLabel(bodyUnit)} · Reports ${unitLabel(reportUnit)}`}
@@ -303,6 +312,7 @@ export default function Settings({
           </SettingsSection>
           <SettingsSection
             id="training-settings"
+            reveal={target === "gym" ? "gym" : target === "goal"}
             title="Training & equipment"
             icon={Dumbbell}
             summary={`${s.settings.weeklyGoal} workouts/week · ${s.gyms?.find((g) => g.id === s.settings.activeGymId)?.name ?? "Gym & plate setup"}`}
@@ -406,7 +416,7 @@ export default function Settings({
           <h2>Account &amp; data</h2>
           <SettingsSection
             id="account-settings"
-            reveal={revealAccount}
+            reveal={target === "account"}
             title="Account"
             icon={KeyRound}
             summary={`${user.name}${user.username ? ` · @${user.username}` : " · Profile & sign-in"}`}

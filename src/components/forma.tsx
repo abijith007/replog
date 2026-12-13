@@ -988,7 +988,7 @@ export default function Forma() {
     "overview",
   );
   const [correctionSet, setCorrectionSet] = useState<string>();
-  const [revealAccount, setRevealAccount] = useState(false);
+  const [settingsTarget, setSettingsTarget] = useState<string>();
   const nav = (
     id: string,
     preserveToast = false,
@@ -996,7 +996,7 @@ export default function Forma() {
   ) => {
     scrollPositions.current[page] = window.scrollY;
     setCorrectionSet(undefined);
-    setRevealAccount(false);
+    setSettingsTarget(undefined);
     if (!preserveToast) setToast("");
     if (id === "progress" && page !== "progress") setProgressStart(progressTab);
     if (id !== "manual-workout") setBlankEntry(null);
@@ -1851,6 +1851,7 @@ export default function Forma() {
           )}
           {page === "routines" && (
             <RoutinesView
+              onDiscardEntry={discardEntry}
               state={state}
               exercises={exercises}
               start={start}
@@ -1945,7 +1946,7 @@ export default function Forma() {
           )}
           {page === "history" && (
             <HistoryView
-              pageSize={isMobile ? 5 : 8}
+              pageSize={14}
               exercises={exercises}
               state={state}
               detail={detail}
@@ -1964,10 +1965,16 @@ export default function Forma() {
               onUpdate={update}
               user={user}
               state={state}
-              onSettings={() => nav("settings")}
+              onSettings={(target) => {
+                nav("settings");
+                setSettingsTarget(target);
+              }}
+              onSync={() => setSyncDetails(true)}
+              syncText={workspaceSyncText}
+              onExport={() => exportData()}
               onAccount={() => {
                 nav("settings");
-                setRevealAccount(true);
+                setSettingsTarget("account");
               }}
               onMeasurements={() => setPopup({ type: "body-progress" })}
               onWeight={() => setPopup({ type: "measurement" })}
@@ -1993,7 +2000,7 @@ export default function Forma() {
           {page === "settings" && (
             <Settings
               user={user}
-              revealAccount={revealAccount}
+              target={settingsTarget}
               onProfile={(profile) => {
                 if (profile.id !== loadedUser.current) return;
                 const emailChanged = profile.email !== user.email;

@@ -53,9 +53,19 @@ export default function PairedTrend({
     origin,
     ref,
   } = pairedTrend(data, selected);
-  const bound = Math.max(
-    2,
-    Math.ceil(Math.max(0, ...lines.flat().map((p) => Math.abs(p.value))) * 1.1),
+  // Round the two extremes independently so one-sided trends still use the plot.
+  const values = lines.flat().map((p) => p.value);
+  const high = Math.max(0, ...values),
+    low = Math.min(0, ...values);
+  const roughStep = Math.max(0.5, (high - low) / 4);
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const tick =
+    [1, 2, 2.5, 5, 10].find((n) => n * magnitude >= roughStep)! * magnitude;
+  const top = Math.max(1, Math.ceil(high / tick)),
+    bottom = Math.min(-1, Math.floor(low / tick));
+  const ticks = Array.from(
+    { length: top - bottom + 1 },
+    (_, i) => (top - i) * tick,
   );
   const unit = getBodyweightUnit(state.settings),
     liftUnit = getReportUnit(state.settings);
@@ -66,7 +76,7 @@ export default function PairedTrend({
     end = time(dates.at(-1)!);
   const x = (d: string) =>
     end === start ? 50 : (100 * (time(d) - start)) / (end - start);
-  const y = (v: number) => 50 - (45 * v) / bound;
+  const y = (v: number) => 5 + (90 * (top - v / tick)) / (top - bottom);
   const index = day ? dates.indexOf(day) : 0;
   const choose = (i: number) => {
     select(dates[Math.max(0, Math.min(dates.length - 1, i))]);
@@ -110,13 +120,13 @@ export default function PairedTrend({
         )}
       </div>
       <div className="pt-readings" aria-live={onOpen ? "off" : "polite"}>
-        {["Strength", "Bodyweight", "Relative"].map((label, i) => (
+        {["Strength", "Bodyweight"].map((label, i) => (
           <span key={label}>
             <span className="pt-key">
-              {i === 2 ? <Scale size={14} /> : <i />}
+              <i />
               {label}
             </span>
-            <b>{pc([strengthChange, weightChange, relative][i])}</b>
+            <b>{pc([strengthChange, weightChange][i])}</b>
             {!onOpen && (
               <small>
                 {
@@ -125,7 +135,6 @@ export default function PairedTrend({
                     weight
                       ? `${num(toDisplay(weight.weight, unit), 1)} ${unitLabel(unit)}`
                       : "Log weight",
-                    relative === null ? "Needs data" : `Per ${unitLabel(unit)}`,
                   ][i]
                 }
               </small>
@@ -136,7 +145,7 @@ export default function PairedTrend({
       {day && dates.length > 1 ? (
         <div className="pt-plot">
           <div className="pt-canvas">
-            {[bound, 0, -bound].map((v) => (
+            {ticks.map((v) => (
               <span key={v} className="pt-axis" style={{ top: y(v) + "%" }}>
                 {v > 0 ? "+" : ""}
                 {v}%
@@ -147,13 +156,13 @@ export default function PairedTrend({
               preserveAspectRatio="none"
               aria-hidden="true"
             >
-              {[5, 50, 95].map((h) => (
+              {ticks.map(y).map((h) => (
                 <path
                   key={h}
                   d={`M0 ${h}H100`}
                   stroke="var(--line)"
-                  strokeDasharray={h === 50 ? "4 4" : undefined}
-                  strokeWidth={h === 50 ? 2 : 1}
+                  strokeDasharray={h === y(0) ? "4 4" : undefined}
+                  strokeWidth={h === y(0) ? 2 : 1}
                   vectorEffect="non-scaling-stroke"
                 />
               ))}
@@ -176,10 +185,11 @@ export default function PairedTrend({
             </svg>
             <span className="pt-cursor" style={{ left: x(day) + "%" }} />
             {lines.map((line, i) =>
-              line.map((p) => (
+              line.map((p, j) => (
                 <i
                   key={i + p.date}
                   data-active={day === p.date}
+                  data-end={line[j + 1]?.segment !== p.segment}
                   className="pt-marker"
                   style={{
                     left: x(p.date) + "%",
@@ -237,6 +247,13 @@ export default function PairedTrend({
         <p className="fineprint">
           Log weigh-ins and repeat a weighted exercise to build your trend.
         </p>
+      )}
+      {relative !== null && (
+        <span className="pt-relative">
+          <Scale size={15} />
+          Strength per {unit}
+          <b>{pc(relative)}</b>
+        </span>
       )}
     </>
   );
