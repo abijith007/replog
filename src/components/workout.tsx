@@ -44,6 +44,7 @@ import {
   HeartPulse,
   History,
   NotebookPen,
+  Pencil,
   Wrench,
   Lightbulb,
 } from "lucide-react";
@@ -945,6 +946,86 @@ export default function WorkoutLogger({
       )}
     </>
   );
+  const lineupActions = menuDefinition && menuEntry && (
+    <>
+      <button
+        type="button"
+        className={manual ? "btn secondary" : undefined}
+        aria-label={`Move ${menuDefinition.name} up`}
+        disabled={menuIndex === 0}
+        onClick={() => {
+          const list = [...d.exercises];
+          [list[menuIndex - 1], list[menuIndex]] = [
+            list[menuIndex],
+            list[menuIndex - 1],
+          ];
+          onChange({ ...d, exercises: list });
+          setExerciseMenu(null);
+        }}
+      >
+        <ChevronUp size={16} />
+        Move earlier
+      </button>
+      <button
+        type="button"
+        className={manual ? "btn secondary" : undefined}
+        aria-label={`Move ${menuDefinition.name} down`}
+        disabled={menuIndex === d.exercises.length - 1}
+        onClick={() => {
+          const list = [...d.exercises];
+          [list[menuIndex + 1], list[menuIndex]] = [
+            list[menuIndex],
+            list[menuIndex + 1],
+          ];
+          onChange({ ...d, exercises: list });
+          setExerciseMenu(null);
+        }}
+      >
+        <ChevronDown size={16} />
+        Move later
+      </button>
+      {!manual &&
+        menuEntry.tracking !== "cardio" &&
+        !isTimedHold(menuEntry) && (
+          <button
+            type="button"
+            className={manual ? "btn secondary" : undefined}
+            onClick={() => {
+              setExerciseMenu(null);
+              setPartner(
+                d.exercises.find(
+                  (entry) =>
+                    entry.exerciseId !== menuEntry.exerciseId &&
+                    entry.tracking !== "cardio",
+                )?.exerciseId ?? "",
+              );
+              setSupersetFor(menuEntry.exerciseId);
+            }}
+          >
+            <Link2 size={16} />
+            {menuEntry.supersetId ? "Edit superset" : "Link superset"}
+          </button>
+        )}
+      {menuEntry.tracking === "cardio" && (
+        <div
+          className="unit-switch compact"
+          role="group"
+          aria-label={`${menuDefinition.name} distance unit`}
+        >
+          {(["km", "mi"] as const).map((value) => (
+            <button
+              key={value}
+              aria-pressed={distanceUnit === value}
+              className={distanceUnit === value ? "selected" : ""}
+              onClick={() => onPreferences({ distanceUnit: value })}
+            >
+              {value}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
   return (
     <div
       className={
@@ -960,26 +1041,41 @@ export default function WorkoutLogger({
         >
           {manual ? (
             <>
-              <div>
-                <span className="eyebrow">
-                  {editing ? "EDIT SAVED WORKOUT" : "LOG A COMPLETED WORKOUT"}
-                </span>
-                <input
-                  className="workout-title"
-                  value={d.name}
-                  maxLength={100}
-                  aria-label="Workout name"
-                  onChange={(e) => onChange({ ...d, name: e.target.value })}
-                />
-                <p>
-                  {saveStatus ??
-                    "Enter the weights and reps you performed. Save when ready."}
-                </p>
+              <div className="manual-title-block">
+                <h1>{editing ? "Edit workout" : "Log workout"}</h1>
+                <label className="manual-workout-name">
+                  <Pencil size={13} aria-hidden="true" />
+                  <input
+                    className="workout-title"
+                    value={d.name}
+                    maxLength={100}
+                    aria-label="Workout name"
+                    placeholder="Workout name"
+                    onChange={(e) => onChange({ ...d, name: e.target.value })}
+                  />
+                </label>
+                <span className="sr-only">{saveStatus}</span>
               </div>
-              <button className="btn primary" onClick={finish}>
-                <Check size={18} />
-                {editing ? "Save changes" : "Save workout"}
-              </button>
+              <div className="manual-header-actions">
+                <button
+                  type="button"
+                  className={completed ? "btn primary" : "btn secondary"}
+                  onClick={finish}
+                  disabled={!completed}
+                >
+                  <Check size={16} />
+                  {editing ? "Save changes" : "Save workout"}
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Workout controls"
+                  aria-haspopup="dialog"
+                  onClick={() => setControlsOpen(true)}
+                >
+                  <MoreHorizontal size={18} />
+                </button>
+              </div>
             </>
           ) : (
             <>
@@ -1012,27 +1108,6 @@ export default function WorkoutLogger({
           </div>
         )}
         {manual && undoControl}
-        {manual && (
-          <div className="workout-toolbar">
-            {weightUnitControl}
-            <div className="workout-toolbar-actions">
-              <button
-                className="btn secondary add-exercise-top"
-                disabled={d.exercises.length >= 40}
-                onClick={() => setPicker("add")}
-              >
-                <Plus size={16} /> Add exercise
-              </button>
-              <button
-                className="icon-btn logger-controls-more"
-                aria-label="Workout controls"
-                onClick={() => setControlsOpen(true)}
-              >
-                <SlidersHorizontal size={20} />
-              </button>
-            </div>
-          </div>
-        )}
         {!manual && (
           <div className="live-session-meta">
             <WorkoutElapsed startedAt={d.startedAt} />
@@ -1286,140 +1361,47 @@ export default function WorkoutLogger({
                     >
                       Workout suggestions
                     </button>
+                    {lineupActions}
                   </div>
                 </details>
               </>
             )}
-            <details
-              className="live-exercise-menu-group"
-              open={manual || undefined}
+            {manual && (
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => {
+                  setExpanded((previous) => ({
+                    ...previous,
+                    [menuEntry.exerciseId]: true,
+                  }));
+                  setExerciseMenu(null);
+                  setNotesFor(menuEntry.exerciseId);
+                }}
+              >
+                <SlidersHorizontal size={16} />
+                Notes, cues & tools
+              </button>
+            )}
+            {manual && lineupActions}
+            <button
+              type="button"
+              className={
+                manual
+                  ? "btn secondary danger-text"
+                  : "live-exercise-remove danger-text"
+              }
+              aria-label={`Remove ${menuDefinition.name}`}
+              onClick={() => {
+                setExerciseMenu(null);
+                if (!manual && menuEntry.sets.some((row) => row.done))
+                  setRemove(menuIndex);
+                else removeExercise(menuIndex);
+              }}
             >
-              <summary>
-                <SlidersHorizontal size={16} /> Manage exercise{" "}
-                <ChevronDown size={15} />
-              </summary>
-              <div>
-                <button
-                  type="button"
-                  className="btn secondary"
-                  aria-label={`Swap ${menuDefinition.name}`}
-                  onClick={() => {
-                    setExerciseMenu(null);
-                    setPicker({ exerciseId: menuEntry.exerciseId });
-                  }}
-                >
-                  <Repeat2 size={16} />
-                  Swap exercise
-                </button>
-                {manual && (
-                  <button
-                    type="button"
-                    className="btn secondary"
-                    onClick={() => {
-                      setExpanded((previous) => ({
-                        ...previous,
-                        [menuEntry.exerciseId]: true,
-                      }));
-                      setExerciseMenu(null);
-                      setNotesFor(menuEntry.exerciseId);
-                    }}
-                  >
-                    <SlidersHorizontal size={16} />
-                    Notes, cues & tools
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn secondary"
-                  aria-label={`Move ${menuDefinition.name} up`}
-                  disabled={menuIndex === 0}
-                  onClick={() => {
-                    const list = [...d.exercises];
-                    [list[menuIndex - 1], list[menuIndex]] = [
-                      list[menuIndex],
-                      list[menuIndex - 1],
-                    ];
-                    onChange({ ...d, exercises: list });
-                    setExerciseMenu(null);
-                  }}
-                >
-                  <ChevronUp size={16} />
-                  Move earlier
-                </button>
-                <button
-                  type="button"
-                  className="btn secondary"
-                  aria-label={`Move ${menuDefinition.name} down`}
-                  disabled={menuIndex === d.exercises.length - 1}
-                  onClick={() => {
-                    const list = [...d.exercises];
-                    [list[menuIndex + 1], list[menuIndex]] = [
-                      list[menuIndex],
-                      list[menuIndex + 1],
-                    ];
-                    onChange({ ...d, exercises: list });
-                    setExerciseMenu(null);
-                  }}
-                >
-                  <ChevronDown size={16} />
-                  Move down one
-                </button>
-                {!manual &&
-                  menuEntry.tracking !== "cardio" &&
-                  !isTimedHold(menuEntry) && (
-                    <button
-                      type="button"
-                      className="btn secondary"
-                      onClick={() => {
-                        setExerciseMenu(null);
-                        setPartner(
-                          d.exercises.find(
-                            (entry) =>
-                              entry.exerciseId !== menuEntry.exerciseId &&
-                              entry.tracking !== "cardio",
-                          )?.exerciseId ?? "",
-                        );
-                        setSupersetFor(menuEntry.exerciseId);
-                      }}
-                    >
-                      <Link2 size={16} />
-                      {menuEntry.supersetId ? "Edit superset" : "Link superset"}
-                    </button>
-                  )}
-                {menuEntry.tracking === "cardio" && (
-                  <div
-                    className="unit-switch compact"
-                    role="group"
-                    aria-label={`${menuDefinition.name} distance unit`}
-                  >
-                    {(["km", "mi"] as const).map((value) => (
-                      <button
-                        key={value}
-                        aria-pressed={distanceUnit === value}
-                        className={distanceUnit === value ? "selected" : ""}
-                        onClick={() => onPreferences({ distanceUnit: value })}
-                      >
-                        {value}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  className="btn secondary danger-text"
-                  aria-label={`Remove ${menuDefinition.name}`}
-                  onClick={() => {
-                    setExerciseMenu(null);
-                    if (!manual && menuEntry.sets.some((row) => row.done))
-                      setRemove(menuIndex);
-                    else removeExercise(menuIndex);
-                  }}
-                >
-                  <Trash2 size={16} />
-                  Remove exercise
-                </button>
-              </div>
-            </details>
+              <Trash2 size={16} />
+              Remove exercise
+            </button>
           </div>
         </Modal>
       )}
@@ -1461,12 +1443,7 @@ export default function WorkoutLogger({
         </Modal>
       )}
       {metadata}
-      {manual ? (
-        <InjuryEditor
-          value={d.injury}
-          onChange={(injury) => onChange({ ...d, injury })}
-        />
-      ) : d.injury ? (
+      {!manual && d.injury && (
         <button
           className="live-injury-chip"
           onClick={() => setInjuryOpen(true)}
@@ -1475,7 +1452,7 @@ export default function WorkoutLogger({
           {d.injury.area ? ` · ${d.injury.area}` : ""}
           <ChevronDown size={14} />
         </button>
-      ) : null}
+      )}
       {injuryOpen && (
         <Modal
           title="Injury / pain"
@@ -1501,39 +1478,62 @@ export default function WorkoutLogger({
         </div>
       )}
       {manual && (
-        <div className="workout-summary">
-          <div>
-            <Dumbbell size={18} />
-            <span>
-              {manual ? "ENTRIES TO LOG" : "ENTRIES DONE"}
-              <strong>
-                {completed}
-                {!manual && <small> / {allSets.length}</small>}
-              </strong>
-            </span>
+        <section
+          className="manual-exercises"
+          aria-labelledby="manual-exercises-heading"
+        >
+          <div className="manual-exercises-heading">
+            <h2 id="manual-exercises-heading">Exercises</h2>
+            {weightUnitControl}
+            {d.exercises.length > 0 && (
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={d.exercises.length >= 40}
+                onClick={() => setPicker("add")}
+              >
+                <Plus size={15} /> Add exercise
+              </button>
+            )}
           </div>
-          <div>
-            <TrendingUp size={18} />
-            <span>
-              {cardioOnly ? "CARDIO TIME" : "VOLUME"}
-              <strong>
-                {cardioOnly
-                  ? num(cardioSeconds / 60, 1)
-                  : num(toDisplay(workingVolume, unit))}
-                <small> {cardioOnly ? "min" : unitLabel(unit)}</small>
-              </strong>
-            </span>
-          </div>
-        </div>
+          {d.exercises.length === 0 ? (
+            <div className="manual-exercises-empty">
+              <span>
+                <Dumbbell size={18} aria-hidden="true" /> No exercises yet
+              </span>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => setPicker("add")}
+              >
+                <Plus size={15} /> Add exercise
+              </button>
+            </div>
+          ) : (
+            <p className="manual-exercises-stats">
+              <span>
+                {d.exercises.length}{" "}
+                {d.exercises.length === 1 ? "exercise" : "exercises"}
+              </span>
+              <span>
+                {completed} {completed === 1 ? "entry" : "entries"}
+              </span>
+              {cardioOnly && cardioSeconds > 0 && (
+                <span>{num(cardioSeconds / 60, 1)} min cardio</span>
+              )}
+              {workingVolume > 0 && (
+                <span>
+                  {num(toDisplay(workingVolume, unit))} {unitLabel(unit)} volume
+                </span>
+              )}
+            </p>
+          )}
+        </section>
       )}
-      {!d.exercises.length && (
+      {!manual && !d.exercises.length && (
         <Empty
           title="Start with your first exercise"
-          text={
-            manual
-              ? "Add the movements you performed, then enter your actual weights and reps. Every row will be logged."
-              : "Pick a suggested movement below, or search your library. Enter a weight and reps to log a set."
-          }
+          text="Pick a suggested movement below, or search your library. Enter a weight and reps to log a set."
           action={
             <button className="btn primary" onClick={() => setPicker("add")}>
               <Plus size={17} />
@@ -2511,17 +2511,6 @@ export default function WorkoutLogger({
         >
           {suggestionContent}
         </Modal>
-      )}
-      {manual && (
-        <div className="workout-end">
-          <p>Remove unused rows before saving.</p>
-          {completed > 0 && (
-            <button className="btn secondary" onClick={finish}>
-              <Check size={16} />
-              {editing ? "Save changes" : "Save workout"}
-            </button>
-          )}
-        </div>
       )}
       {setMenuRow && setMenuName && (
         <Modal

@@ -349,7 +349,8 @@
   opacity: 0.45;
   cursor: default;
 }
-.live-exercise-menu button.danger-text {
+.live-exercise-menu > .live-exercise-remove {
+  border-top: 1px solid var(--line);
   color: var(--theme-danger, var(--red));
 }
 .live-exercise-menu-quick button > svg:last-child,
@@ -546,10 +547,16 @@
 }
 @media (max-width: 760px) {
   .app-shell .manual-entry-mode .workout-exercise-head {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    gap: 6px;
+    align-items: center;
   }
   .app-shell .manual-entry-mode .workout-exercise-head .exercise-title {
-    grid-column: 1;
+    grid-column: 2;
+    min-width: 0;
+  }
+  .app-shell .manual-entry-mode .exercise-title .exercise-name {
+    overflow-wrap: anywhere;
   }
   .app-shell .session-layout .workout-exercise-head {
     padding-inline: 0;

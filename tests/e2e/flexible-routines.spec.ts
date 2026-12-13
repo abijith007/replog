@@ -182,9 +182,13 @@ test("the live exercise menu stays compact and a confirmed swap replaces the log
   await expect(
     menu.getByRole("button", { name: "History", exact: true }),
   ).toBeVisible();
+  await expect(menu.getByText("Manage exercise", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(menu.getByRole("button", { name: /Swap/ })).toHaveCount(0);
   await expect(
     menu.getByRole("button", { name: "Remove Bench Press", exact: true }),
-  ).toBeHidden();
+  ).toBeVisible();
   await menu.getByRole("button", { name: "Notes & cues", exact: true }).click();
   const notes = page.getByRole("dialog", {
     name: "Bench Press notes",

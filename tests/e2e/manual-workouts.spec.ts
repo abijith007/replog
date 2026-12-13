@@ -101,22 +101,20 @@ test("manual workout entry survives reload and saves actual sets without disturb
     const time = (await page
       .getByLabel("Finish time", { exact: true })
       .boundingBox())!;
-    if (width <= 480) {
-      expect(date.width).toBeGreaterThanOrEqual(150);
-      expect(time.width).toBeGreaterThanOrEqual(150);
-      expect(date.y + date.height).toBeLessThanOrEqual(time.y);
+    const card = (await page.locator(".manual-entry-metadata").boundingBox())!;
+    expect(Math.abs(date.y - time.y)).toBeLessThan(2);
+    expect(date.x + date.width).toBeLessThanOrEqual(time.x);
+    for (const field of [date, time, first, second]) {
+      expect(field.x).toBeGreaterThan(card.x);
+      expect(field.x + field.width).toBeLessThan(card.x + card.width);
     }
-    await page.screenshot({
-      path: `artifacts/workout-detail/${process.env.MOBILE_ENGINE ?? "chromium"}-${width}-manual-fields.png`,
-    });
     const header = page.locator(".workout-sticky-header");
-    const title = header.getByLabel("Workout name", { exact: true });
-    const headerBox = (await header.boundingBox())!;
-    const titleBox = (await title.boundingBox())!;
-    expect(
-      Math.abs(titleBox.x - headerBox.x),
-      `title at ${width}px`,
-    ).toBeLessThan(2);
+    await expect(
+      header.getByRole("heading", { name: "Log workout" }),
+    ).toBeVisible();
+    await expect(
+      header.getByLabel("Workout name", { exact: true }),
+    ).toBeVisible();
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".rest-timer")).toHaveCount(0);
@@ -221,9 +219,7 @@ test("small phone offers both modes, validates dates and reps, and supports unkn
   await page
     .getByRole("button", { name: /^Log (?:completed )?workout$/ })
     .click();
-  await page
-    .getByRole("button", { name: "Choose an exercise", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Add exercise", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: /^Bench Press/ })

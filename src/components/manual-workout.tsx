@@ -8,6 +8,7 @@ import {
 import { localDate } from "@/lib/training";
 import WorkoutLogger from "./workout";
 import NumberField from "./number-field";
+import { InjuryEditor } from "./injury-note";
 import { Modal } from "./ui";
 export default function ManualWorkout({
   state,
@@ -110,8 +111,8 @@ export default function ManualWorkout({
                     }}
                   />
                 </label>
-                <label>
-                  Duration (minutes)
+                <label className="manual-duration-field">
+                  Duration
                   <NumberField
                     aria-label="Workout duration in minutes"
                     inputMode="numeric"
@@ -119,15 +120,18 @@ export default function ManualWorkout({
                     max={1440}
                     step={1}
                     decimals={0}
-                    placeholder="Optional"
+                    placeholder="—"
                     value={d.durationMinutes}
                     onValueChange={(value) =>
                       onChange({ ...d, durationMinutes: value })
                     }
                   />
+                  <span className="manual-duration-unit" aria-hidden="true">
+                    min
+                  </span>
                 </label>
                 <label className="manual-routine-field">
-                  Start from a routine
+                  Routine
                   <select
                     aria-label="Routine for completed workout"
                     value={
@@ -161,6 +165,10 @@ export default function ManualWorkout({
                 </label>
               </div>
             </form>
+            <InjuryEditor
+              value={d.injury}
+              onChange={(injury) => onChange({ ...d, injury })}
+            />
             {error && (
               <p className="form-error" role="alert">
                 {error}
