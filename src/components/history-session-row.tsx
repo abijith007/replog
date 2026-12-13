@@ -20,6 +20,7 @@ export default function HistorySessionRow({
 }) {
   const unit = getReportUnit(state.settings);
   const sets = workSets(w).length;
+  const load = volume(w);
   const cardio =
     w.exercises
       .filter((e) => e.tracking === "cardio")
@@ -54,11 +55,15 @@ export default function HistorySessionRow({
             {w.durationRecorded !== false && (
               <span>{Math.round(w.duration / 60)} min</span>
             )}
-            {sets > 0 && <span>{sets} sets</span>}
-            {cardio > 0 && <span>{num(cardio, 1)} min cardio</span>}
-            {volume(w) > 0 && (
+            {sets > 0 && (
               <span>
-                {num(toDisplay(volume(w), unit))} {unitLabel(unit)}
+                {sets} {sets === 1 ? "set" : "sets"}
+              </span>
+            )}
+            {cardio > 0 && <span>{num(cardio, 1)} min cardio</span>}
+            {load > 0 && (
+              <span>
+                {num(toDisplay(load, unit))} {unitLabel(unit)}
               </span>
             )}
           </span>

@@ -392,16 +392,18 @@
   margin: 0 0 8px;
 }
 .home-dashboard .training-calendar-compact.card {
+  container: weekly / inline-size;
   padding: 12px 16px;
 }
 .home-dashboard .training-calendar-compact .card-heading {
-  margin: 0 0 6px;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
+  margin: 0 0 6px;
+  gap: 0 10px;
 }
 .home-dashboard .training-calendar-compact .inline-title {
-  flex-wrap: wrap;
-  gap: 3px 10px;
+  display: contents;
 }
 .home-dashboard .training-calendar-compact h3 {
   font-size: 0.9375rem;
@@ -411,7 +413,34 @@
 }
 .home-dashboard .training-calendar-compact .calendar-controls {
   gap: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  justify-self: end;
+}
+@container weekly (max-width: 428px) {
+  .home-dashboard .training-calendar-compact .card-heading {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    column-gap: 0;
+  }
+  .home-dashboard .training-calendar-compact .calendar-controls {
+    display: contents;
+  }
+  .home-dashboard .training-calendar-compact .inline-title > span {
+    grid-row: 2;
+    grid-column: 1 / 4;
+  }
+  .home-dashboard .training-calendar-compact .calendar-controls .text-btn {
+    grid-row: 2;
+    grid-column: 4;
+    justify-self: end;
+    min-height: 36px;
+  }
+  .home-dashboard .training-calendar-compact .edit-week {
+    margin-left: 4px;
+    white-space: nowrap;
+  }
+  .home-dashboard .training-calendar-compact .edit-week svg {
+    display: none;
+  }
 }
 .home-dashboard .training-calendar-compact .calendar-controls .icon-btn {
   min-width: 32px;
@@ -561,19 +590,6 @@
   }
   .home-dashboard .training-calendar-compact.card {
     padding: 10px 12px;
-  }
-  .home-dashboard .training-calendar-compact .card-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
-  .home-dashboard .training-calendar-compact .edit-week svg {
-    display: none;
-  }
-  .home-dashboard .training-calendar-compact .calendar-controls {
-    justify-content: flex-start;
-    width: auto;
-    margin: 0;
   }
   .home-dashboard .training-calendar-compact .week-day {
     min-height: 62px;

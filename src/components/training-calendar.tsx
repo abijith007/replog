@@ -100,7 +100,11 @@ export function TrainingCalendar({
               ? "This week"
               : offset === 1
                 ? "Next week"
-                : "Training calendar"}
+                : offset === -1
+                  ? "Last week"
+                  : compact && !vertical
+                    ? "Week"
+                    : "Training calendar"}
           </h3>
           <span>
             {shortDate(range.from)} — {shortDate(range.to)}

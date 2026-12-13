@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -59,7 +59,10 @@ export default function HistoryView({
   );
   const [more, setMore] = useState(false);
   const [wide, setWide] = useState(false);
-  const [selectedWorkout, setSelectedWorkout] = useViewState("history-selected-workout", "");
+  const [selectedWorkout, setSelectedWorkout] = useViewState(
+    "history-selected-workout",
+    "",
+  );
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1120px)");
     const sync = () => setWide(media.matches);
@@ -78,22 +81,38 @@ export default function HistoryView({
         (!filterMonth || localDate(w.startedAt).startsWith(filterMonth)),
     )
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const byDate = new Map<string, Workout[]>();
+  // Totals describe every match in a month, even when it spans pages.
+  const months = new Map<
+    string,
+    { count: number; seconds: number; timed: boolean }
+  >();
+  for (const workout of filtered) {
+    const date = localDate(workout.startedAt);
+    const sessions = byDate.get(date) ?? [];
+    sessions.push(workout);
+    byDate.set(date, sessions);
+    const key = date.slice(0, 7);
+    const summary = months.get(key) ?? { count: 0, seconds: 0, timed: true };
+    summary.count++;
+    summary.seconds += workout.duration;
+    summary.timed &&= workout.durationRecorded !== false;
+    months.set(key, summary);
+  }
+  // Page by training day so a second session stays with the first.
   const page = Math.min(
     pageIndex,
-    Math.max(0, Math.ceil(filtered.length / pageSize) - 1),
+    Math.max(0, Math.ceil(byDate.size / pageSize) - 1),
   );
-  const shown =
+  const groups = [...byDate].filter(([day], index) =>
     mode === "calendar"
-      ? filtered.filter((w) => localDate(w.startedAt) === selected)
-      : filtered.slice(page * pageSize, (page + 1) * pageSize);
+      ? day === selected
+      : Math.floor(index / pageSize) === page,
+  );
+  const shown = groups.flatMap(([, sessions]) => sessions);
   const preview = wide
-    ? shown.find((w) => w.id === selectedWorkout) ?? shown[0]
+    ? (shown.find((w) => w.id === selectedWorkout) ?? shown[0])
     : undefined;
-  const groups = new Map<string, Workout[]>();
-  shown.forEach((w) => {
-    const day = localDate(w.startedAt);
-    groups.set(day, [...(groups.get(day) ?? []), w]);
-  });
   const dateLabel = (day: string) =>
     new Date(day + "T12:00:00").toLocaleDateString(undefined, {
       weekday: "short",
@@ -103,15 +122,24 @@ export default function HistoryView({
         ? { year: "numeric" }
         : {}),
     });
+  const today = localDate();
   const first = new Date(calendarMonth + "-01T12:00:00");
   const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  function openMonth(next: string) {
+    setMonth(next);
+    const latest = state.workouts
+      .filter((w) => matchesWorkoutHistory(w, exercises, query))
+      .map((w) => localDate(w.startedAt))
+      .filter((d) => d.startsWith(next))
+      .sort()
+      .at(-1);
+    setSelected(latest ?? (today.startsWith(next) ? today : next + "-01"));
+  }
   function moveMonth(offset: number) {
     const d = new Date(calendarMonth + "-01T12:00:00");
     d.setMonth(d.getMonth() + offset);
     const next = localDate(d).slice(0, 7);
-    setMonth(next);
-    setSelected(next + "-01");
-    setPageIndex(0);
+    openMonth(next);
   }
   function action(fn: () => void) {
     setMore(false);
@@ -126,7 +154,11 @@ export default function HistoryView({
         <div>
           <button
             className="btn primary"
-            title={state.manualDraft ? "Continue workout entry" : "Log completed workout"}
+            title={
+              state.manualDraft
+                ? "Continue workout entry"
+                : "Log completed workout"
+            }
             onClick={() => onLog()}
           >
             <Plus size={17} />
@@ -155,17 +187,29 @@ export default function HistoryView({
             key={view}
             onClick={() => {
               setMode(view);
-              if (view === "calendar" && !month) setMonth(calendarMonth);
+              if (view === "calendar" && mode !== view) {
+                const target = sessionMonth || calendarMonth;
+                if (
+                  !selected.startsWith(target) ||
+                  !filtered.some((w) => localDate(w.startedAt) === selected)
+                )
+                  openMonth(target);
+              }
             }}
           >
             {view === "sessions" ? "Sessions" : "Calendar"}
+            {mode === view && (
+              <span className="history-total" aria-hidden="true">
+                {filtered.length}
+              </span>
+            )}
           </button>
         ))}
       </div>
       <div className="history-search-controls">
         <SearchField
           label="Search workout history"
-          placeholder="Search workouts or exercises"
+          placeholder="Search history"
           value={query}
           onChange={(v) => {
             setQuery(v);
@@ -184,6 +228,7 @@ export default function HistoryView({
           )}
           <label className="history-month-picker">
             <span>
+              <CalendarDays size={15} aria-hidden="true" />
               {filterMonth
                 ? new Date(filterMonth + "-01T12:00:00").toLocaleDateString(
                     undefined,
@@ -201,8 +246,7 @@ export default function HistoryView({
                   setSessionMonth(next);
                   setPageIndex(0);
                 } else if (next) {
-                  setMonth(next);
-                  setSelected(next + "-01");
+                  openMonth(next);
                 }
               }}
             />
@@ -219,10 +263,10 @@ export default function HistoryView({
         </div>
       </div>
       <div className="history-result-meta">
-        <span>
+        <span className="sr-only" role="status">
           {filtered.length} {filtered.length === 1 ? "workout" : "workouts"}
         </span>
-        {sessionMonth && mode === "sessions" && (
+        {mode === "sessions" && sessionMonth && (
           <button
             className="text-btn history-all-months"
             onClick={() => {
@@ -253,20 +297,20 @@ export default function HistoryView({
           {mode === "calendar" && (
             <div className="history-calendar-view">
               <div className="calendar-grid">
-                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-                  <span className="calendar-label" key={day}>
-                    {day}
-                  </span>
-                ))}
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
+                  (day) => (
+                    <span className="calendar-label" key={day}>
+                      {day}
+                    </span>
+                  ),
+                )}
                 {Array.from({ length: first.getDay() }, (_, i) => (
                   <span key={`blank-${i}`} />
                 ))}
                 {Array.from({ length: days }, (_, i) => {
                   const day =
                     calendarMonth + "-" + String(i + 1).padStart(2, "0");
-                  const count = filtered.filter(
-                    (w) => localDate(w.startedAt) === day,
-                  ).length;
+                  const count = byDate.get(day)?.length ?? 0;
                   return (
                     <button
                       key={day}
@@ -284,41 +328,89 @@ export default function HistoryView({
             </div>
           )}
           <div className="history-list" ref={list}>
-            {[...groups].map(([day, sessions]) => (
-              <section
-                className="history-day-group"
-                key={day}
-                aria-label={dateLabel(day)}
-              >
-                <div className="history-day-heading">
-                  <h3>
-                    <time dateTime={day}>
-                      {day === localDate()
-                        ? `Today · ${dateLabel(day)}`
-                        : dateLabel(day)}
-                    </time>
-                  </h3>
-                  {sessions.length > 1 && (
-                    <small>{sessions.length} sessions</small>
+            {groups.map(([day, sessions], index, entries) => {
+              const monthKey = day.slice(0, 7);
+              const firstOfMonth =
+                !index || entries[index - 1][0].slice(0, 7) !== monthKey;
+              const date = new Date(day + "T12:00:00");
+              const summary = months.get(monthKey)!;
+              const minutes = Math.round(summary.seconds / 60);
+              return (
+                <Fragment key={day}>
+                  {firstOfMonth && mode === "sessions" && (
+                    <div className="history-month-heading">
+                      <h2>
+                        {date.toLocaleDateString(undefined, {
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      </h2>
+                      <span>
+                        {summary.count}{" "}
+                        {summary.count === 1 ? "workout" : "workouts"}
+                        {summary.timed && minutes > 0 && (
+                          <>
+                            {" "}
+                            ·{" "}
+                            {minutes >= 60
+                              ? Math.floor(minutes / 60) + "h "
+                              : ""}
+                            {minutes % 60 ? (minutes % 60) + "m" : ""}
+                          </>
+                        )}
+                      </span>
+                    </div>
                   )}
-                </div>
-                {sessions.map((w) => (
-                  <HistorySessionRow
-                    key={w.id}
-                    workout={w}
-                    state={state}
-                    selected={wide ? preview?.id === w.id : undefined}
-                    onOpen={() => wide ? setSelectedWorkout(w.id) : detail(w)}
-                  />
-                ))}
-              </section>
-            ))}
+                  <section
+                    className="history-day-group"
+                    aria-label={dateLabel(day)}
+                  >
+                    <div className="history-day-heading">
+                      <h3>
+                        <time
+                          dateTime={day}
+                          aria-current={day === today ? "date" : undefined}
+                        >
+                          <span>
+                            {day === today
+                              ? "Today"
+                              : date.toLocaleDateString(undefined, {
+                                  weekday: "short",
+                                })}
+                          </span>
+                          <b>{date.getDate()}</b>
+                        </time>
+                      </h3>
+                      {sessions.length > 1 && (
+                        <small className="sr-only">
+                          {sessions.length} sessions
+                        </small>
+                      )}
+                    </div>
+                    <div className="history-day-sessions">
+                      {sessions.map((w) => (
+                        <HistorySessionRow
+                          key={w.id}
+                          workout={w}
+                          state={state}
+                          selected={wide ? preview?.id === w.id : undefined}
+                          onOpen={() =>
+                            wide ? setSelectedWorkout(w.id) : detail(w)
+                          }
+                        />
+                      ))}
+                    </div>
+                  </section>
+                </Fragment>
+              );
+            })}
           </div>
           {mode === "sessions" && (
             <Pagination
               page={page}
               size={pageSize}
-              total={filtered.length}
+              total={byDate.size}
+              unit="days"
               label="Workout history pages"
               onPage={(next) => {
                 setPageIndex(next);

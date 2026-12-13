@@ -6,12 +6,14 @@ export default function Pagination({
   size,
   total,
   label,
+  unit,
   onPage,
 }: {
   page: number;
   size: number;
   total: number;
   label: string;
+  unit?: string;
   onPage: (page: number) => void;
 }) {
   if (total <= size) return null;
@@ -84,6 +86,7 @@ export default function Pagination({
       </div>
       <span role="status">
         {page * size + 1}–{Math.min(total, (page + 1) * size)} of {total}
+        {unit && ` ${unit}`}
       </span>
     </nav>
   );
