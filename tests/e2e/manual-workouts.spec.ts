@@ -152,9 +152,7 @@ test("manual workout entry survives reload and saves actual sets without disturb
   expect((await state(page)).draft).toEqual(before.draft);
   expect((await state(page)).workouts).toHaveLength(0);
   await page.reload();
-  await page
-    .getByRole("button", { name: "Continue entry", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Resume draft", exact: true }).click();
   const completedExercise = page.getByRole("button", {
     name: "Bench Press",
     exact: true,
@@ -285,25 +283,72 @@ test("history calendar opens a manual entry on the chosen day and discard keeps 
   await visitSection(page, "History");
   const day = new Date();
   day.setDate(day.getDate() - 1);
-  await page.locator(".history-calendar > summary").click();
+  await page.getByRole("tab", { name: "Calendar" }).click();
   await page
-    .getByLabel("Calendar month", { exact: true })
+    .getByLabel("Filter workouts by month", { exact: true })
     .fill(localDate(day).slice(0, 7));
   await page
     .locator(".calendar-grid")
-    .getByRole("button", { name: String(day.getDate()), exact: true })
+    .getByRole("button")
+    .filter({ hasText: new RegExp(`^${day.getDate()}$`) })
     .click();
+  await page.getByRole("button", { name: "Log workout on this date" }).click();
   await expect(page.getByLabel("Date finished", { exact: true })).toHaveValue(
     localDate(day),
   );
-  await workoutControl(page, "Discard workout entry");
-  await expect(page.getByRole("dialog")).toContainText(
-    "Discard this workout entry?",
-  );
-  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await workoutControl(page, "Discard draft");
+  await expect(page.getByRole("dialog")).toContainText("Discard draft?");
+  await page
+    .getByRole("button", { name: "Discard draft", exact: true })
+    .click();
   await saved(page);
   const after = await state(page);
   expect(after.manualDraft).toBeNull();
   expect(after.draft).toEqual(before.draft);
   expect(after.workouts).toHaveLength(0);
+});
+
+test("empty forms stay local and a manual draft can be discarded without touching a live session", async ({
+  page,
+}) => {
+  const initial = await seed(page, true);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Log workout").click();
+  await workoutControl(page, "Close");
+  await expect(button("Log workout")).toBeVisible();
+  expect((await state(page)).manualDraft).toBeFalsy();
+  await button("Log workout").click();
+  await button("Workout controls").click();
+  const controls = page.getByRole("dialog", { name: "Workout controls" });
+  await controls.getByLabel("Session notes").fill("Paused after the warmup");
+  await expect(
+    controls.getByRole("button", { name: "Discard draft" }),
+  ).toBeVisible();
+  await button("Save & close").click();
+  await saved(page);
+  await page.reload();
+  await expect(button("Resume draft")).toBeVisible();
+  await button("Discard draft").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  await button("Resume draft").click();
+  await button("Workout controls").click();
+  await expect(controls.getByLabel("Session notes")).toHaveValue(
+    "Paused after the warmup",
+  );
+  await button("Save & close").click();
+  await button("Discard draft").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Discard draft" })
+    .click();
+  await expect(button("Log workout")).toBeVisible();
+  await saved(page);
+  const result = await state(page);
+  expect(result.manualDraft).toBeNull();
+  expect(result.draft).toEqual(initial.draft);
+  expect(result.workouts).toEqual(initial.workouts);
 });

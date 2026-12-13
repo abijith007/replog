@@ -67,7 +67,11 @@ import {
   toDisplayDistance,
   toKmDistance,
 } from "@/lib/units";
-import { manualExercise, swapManualExercise } from "@/lib/manual-workouts";
+import {
+  hasManualEntry,
+  manualExercise,
+  swapManualExercise,
+} from "@/lib/manual-workouts";
 import { correctWorkoutExercise } from "@/lib/workout-history";
 import { localDate } from "@/lib/training";
 import { ExercisePicker } from "./editors";
@@ -322,6 +326,16 @@ export default function WorkoutLogger({
   const setMenuName = exercises.find(
     (entry) => entry.id === setMenu?.exerciseId,
   )?.name;
+  const blankManual = manual && !editing && !hasManualEntry(s.manualDraft);
+  const sessionNotes = (
+    <textarea
+      aria-label="Session notes"
+      value={d.notes}
+      maxLength={3000}
+      placeholder="Add a note…"
+      onChange={(event) => onChange({ ...d, notes: event.target.value })}
+    />
+  );
   const sessionNotePreview = d.notes.trim().replace(/\s+/g, " ");
   function scrollToExercise(id: string) {
     requestAnimationFrame(() => {
@@ -1138,15 +1152,34 @@ export default function WorkoutLogger({
           className="workout-controls-sheet"
           onClose={() => setControlsOpen(false)}
           footer={
-            <button
-              className="btn primary"
-              onClick={() => {
-                setControlsOpen(false);
-                onExit();
-              }}
-            >
-              Save &amp; close
-            </button>
+            <>
+              {!blankManual && (
+                <button
+                  type="button"
+                  className="text-btn danger-text workout-discard"
+                  onClick={() => {
+                    setControlsOpen(false);
+                    onCancel();
+                  }}
+                >
+                  <Trash2 size={16} />
+                  {editing
+                    ? "Discard edits"
+                    : manual
+                      ? "Discard draft"
+                      : "Discard workout"}
+                </button>
+              )}
+              <button
+                className="btn primary"
+                onClick={() => {
+                  setControlsOpen(false);
+                  onExit();
+                }}
+              >
+                {blankManual ? "Close" : "Save & close"}
+              </button>
+            </>
           }
         >
           {focusMode && !inlineUnitExerciseId && weightUnitControl}
@@ -1172,26 +1205,25 @@ export default function WorkoutLogger({
                   onChange({ ...d, gymId: patch.activeGymId });
               }}
             />
-            <details className="workout-control-notes">
-              <summary className="workout-control-row">
-                <span>Session notes</span>
-                {sessionNotePreview && (
-                  <span className="workout-note-preview">
-                    {sessionNotePreview}
-                  </span>
-                )}
-                <ChevronDown size={16} aria-hidden="true" />
-              </summary>
-              <textarea
-                aria-label="Session notes"
-                value={d.notes}
-                maxLength={3000}
-                placeholder="Add a note…"
-                onChange={(event) =>
-                  onChange({ ...d, notes: event.target.value })
-                }
-              />
-            </details>
+            {manual ? (
+              <label className="workout-control-notes">
+                Session notes
+                {sessionNotes}
+              </label>
+            ) : (
+              <details className="workout-control-notes">
+                <summary className="workout-control-row">
+                  <span>Session notes</span>
+                  {sessionNotePreview && (
+                    <span className="workout-note-preview">
+                      {sessionNotePreview}
+                    </span>
+                  )}
+                  <ChevronDown size={16} aria-hidden="true" />
+                </summary>
+                {sessionNotes}
+              </details>
+            )}
             {!manual && (
               <label className="workout-control-row workout-auto-rest">
                 <span>Auto-start rest timer</span>
@@ -1252,26 +1284,6 @@ export default function WorkoutLogger({
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
             )}
-            <details className="workout-control-actions">
-              <summary className="workout-control-row">
-                <span>Session actions</span>
-                <ChevronDown size={16} aria-hidden="true" />
-              </summary>
-              <button
-                className="text-btn danger-text"
-                onClick={() => {
-                  setControlsOpen(false);
-                  onCancel();
-                }}
-              >
-                <Trash2 size={15} />
-                {editing
-                  ? "Discard workout edits"
-                  : manual
-                    ? "Discard workout entry"
-                    : "Discard workout"}
-              </button>
-            </details>
           </div>
         </Modal>
       )}

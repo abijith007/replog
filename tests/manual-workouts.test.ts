@@ -10,6 +10,7 @@ import {
 } from "../src/lib/training";
 import {
   createManualDraft,
+  hasManualEntry,
   manualExercise,
   finalizeManualWorkout,
   swapManualExercise,
@@ -61,6 +62,19 @@ describe("logging completed workouts without live tracking", () => {
     expect(
       stateSchema.safeParse({ ...state, manualDraft: entry }).success,
     ).toBe(true);
+  });
+  it("ignores old untouched forms but preserves partial manual entries", () => {
+    const blank = createManualDraft(initialState(), {}, now);
+    expect(hasManualEntry(blank)).toBe(false);
+    for (const edit of [
+      { notes: "One set left" },
+      { name: "Push" },
+      { durationMinutes: 15 },
+      { performedOn: "2026-10-20" },
+      { finishedAt: "19:00" },
+    ]) {
+      expect(hasManualEntry({ ...blank, ...edit })).toBe(true);
+    }
   });
   it("logs every entered set on the actual past date with no per-set completion toggle", () => {
     const { state, draft } = fixture();

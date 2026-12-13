@@ -1,4 +1,5 @@
 "use client";
+import ManualEntryActions from "./manual-entry-actions";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -101,6 +102,7 @@ export default function Dashboard({
   loadDemo,
   editPlan,
   logWorkout,
+  onDiscardEntry,
   onInsights,
   onSteps,
   onBodyweight,
@@ -116,6 +118,7 @@ export default function Dashboard({
   day: (d: string) => void;
   loadDemo: () => void;
   editPlan: () => void;
+  onDiscardEntry: () => void;
   logWorkout: () => void;
   onInsights: () => void;
   onSteps: (view?: "log" | "trends") => void;
@@ -239,14 +242,11 @@ export default function Dashboard({
             })}
           </span>
         </div>
-        <button
-          className="btn secondary"
-          onClick={logWorkout}
-          aria-label={s.manualDraft ? "Continue entry" : "Log workout"}
-        >
-          <Plus size={16} />
-          {s.manualDraft ? "Continue entry" : "Log workout"}
-        </button>
+        <ManualEntryActions
+          draft={s.manualDraft}
+          onOpen={logWorkout}
+          onDiscard={onDiscardEntry}
+        />
       </div>
       <HomeSections
         compact

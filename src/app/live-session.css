@@ -666,7 +666,7 @@
   margin: 3px 0 0;
 }
 .workout-controls-sheet > .modal-body {
-  padding: 2px 14px 2px;
+  padding: 10px 16px;
 }
 .workout-control-rows > * + * {
   border-top: 1px solid var(--line);
@@ -699,19 +699,18 @@
 .workout-controls-sheet .gym-switcher > svg {
   display: none;
 }
-:is(.workout-control-notes, .workout-control-actions) > summary {
+.workout-control-notes > summary {
   list-style: none;
   cursor: pointer;
 }
-.workout-control-notes > summary::-webkit-details-marker,
-.workout-control-actions > summary::-webkit-details-marker {
+.workout-control-notes > summary::-webkit-details-marker {
   display: none;
 }
-:is(.workout-control-notes, .workout-control-actions) > summary svg {
+.workout-control-notes > summary svg {
   flex: none;
   color: var(--muted);
 }
-:is(.workout-control-notes, .workout-control-actions)[open] > summary svg {
+.workout-control-notes[open] > summary svg {
   transform: rotate(180deg);
 }
 .workout-control-notes > summary > span:first-child {
@@ -730,8 +729,17 @@
 .workout-control-notes[open] .workout-note-preview {
   display: none;
 }
+.workout-control-rows > label.workout-control-notes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-block: 12px 2px;
+  font-size: 13px;
+  color: var(--ink);
+}
 .workout-control-notes textarea {
-  min-height: 68px;
+  width: 100%;
+  min-height: 76px;
   resize: vertical;
   margin-bottom: 9px;
   font-size: 16px;
@@ -798,19 +806,23 @@
   gap: 7px;
 }
 .workout-control-injury > span svg,
-.workout-control-injury > svg,
-.workout-control-actions > summary {
+.workout-control-injury > svg {
   color: var(--muted);
 }
-.workout-control-actions > button {
-  min-height: 44px;
-  font-size: 13px;
+.workout-controls-sheet .gym-switcher {
+  padding-block: 4px 10px;
+}
+.workout-controls-sheet .workout-discard {
+  margin-right: auto;
+  padding-inline: 2px;
+  gap: 6px;
 }
 .workout-controls-sheet > .modal-footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 7px 14px max(7px, env(safe-area-inset-bottom));
+  gap: 8px;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
 }
 .workout-controls-sheet > .modal-footer > button {
   min-height: 44px;

@@ -1,4 +1,5 @@
 "use client";
+import ManualEntryActions from "./manual-entry-actions";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays,
@@ -25,6 +26,7 @@ export default function HistoryView({
   renderDetail,
   start,
   onLog,
+  onDiscardEntry,
   onImport,
   onDeleted,
   onResumeEdit,
@@ -36,6 +38,7 @@ export default function HistoryView({
   detail: (w: Workout) => void;
   renderDetail: (w: Workout) => ReactNode;
   start: () => void;
+  onDiscardEntry: () => void;
   onLog: (date?: string) => void;
   onImport: () => void;
   onDeleted: () => void;
@@ -152,18 +155,12 @@ export default function HistoryView({
           History<span className="green-dot">.</span>
         </h1>
         <div>
-          <button
-            className="btn primary"
-            title={
-              state.manualDraft
-                ? "Continue workout entry"
-                : "Log completed workout"
-            }
-            onClick={() => onLog()}
-          >
-            <Plus size={17} />
-            {state.manualDraft ? "Continue entry" : "Log workout"}
-          </button>
+          <ManualEntryActions
+            draft={state.manualDraft}
+            onOpen={() => onLog()}
+            onDiscard={onDiscardEntry}
+            primary
+          />
           <button
             className="icon-btn"
             aria-label="More history actions"

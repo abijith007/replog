@@ -63,6 +63,7 @@ import {
 } from "lucide-react";
 import {
   type AppState,
+  type ManualDraft,
   type Routine,
   type Workout,
   type Exercise,
@@ -127,7 +128,7 @@ import {
 } from "@/lib/custom-exercises";
 import { APP_NAME } from "@/lib/brand";
 import ManualWorkout from "./manual-workout";
-import { createManualDraft } from "@/lib/manual-workouts";
+import { createManualDraft, hasManualEntry } from "@/lib/manual-workouts";
 import SplitSetup from "./split-setup";
 import { applyFiveDaySplit, routineFromWorkout } from "@/lib/flexible-routines";
 import Settings from "./settings";
@@ -195,6 +196,7 @@ type Popup =
       text: string;
       action: () => void;
       danger?: boolean;
+      actionLabel?: string;
     }
   | { type: "day"; date: string }
   | { type: "weekly-plan" }
@@ -231,6 +233,7 @@ export default function Forma() {
     [loading, setLoading] = useState(true),
     [fatal, setFatal] = useState(""),
     [state, setState] = useState<AppState | null>(null),
+    [blankEntry, setBlankEntry] = useState<ManualDraft | null>(null),
     [page, setPage] = useState("overview"),
     [popup, setPopup] = useState<Popup>(null),
     [toast, setToast] = useState(""),
@@ -851,6 +854,7 @@ export default function Forma() {
       setConflict(null);
       setPopup(null);
       setUser(null);
+      setBlankEntry(null);
       setState(null);
     };
     return () => channel.close();
@@ -995,6 +999,7 @@ export default function Forma() {
     setRevealAccount(false);
     if (!preserveToast) setToast("");
     if (id === "progress" && page !== "progress") setProgressStart(progressTab);
+    if (id !== "manual-workout") setBlankEntry(null);
     setPage(id);
     setMenu(false);
   };
@@ -1075,22 +1080,30 @@ export default function Forma() {
     routineId?: string,
     plannedSessionId?: string,
   ) {
-    const entry = current.current?.manualDraft;
-    if (!entry)
-      update((s) => ({
-        ...s,
-        manualDraft: createManualDraft(s, {
-          date,
-          routineId,
-          plannedSessionId,
-        }),
-      }));
-    else if (date || routineId)
-      notify(
-        "Continuing your saved entry. You can change its date or routine here.",
-      );
+    const s = current.current;
+    if (!s) return;
+    if (!hasManualEntry(s.manualDraft)) {
+      const entry = createManualDraft(s, { date, routineId, plannedSessionId });
+      if (hasManualEntry(entry))
+        update((prev) => ({ ...prev, manualDraft: entry }));
+      else setBlankEntry(entry);
+    } else if (date || routineId) {
+      notify("Resume or discard your draft before logging another workout.");
+    }
     setPopup(null);
-    nav("manual-workout");
+    nav("manual-workout", Boolean(date || routineId));
+  }
+  // Keep an untouched form local to this screen. Start syncing on the first edit,
+  // including when the first exercise is created in the library.
+  function updateEntry(change: (s: AppState) => AppState) {
+    update((s) => {
+      if (!blankEntry) return change(s);
+      if (hasManualEntry(s.manualDraft)) {
+        return s.manualDraft.id === blankEntry.id ? change(s) : s;
+      }
+      return change({ ...s, manualDraft: blankEntry });
+    });
+    setBlankEntry(null);
   }
   function saveManualWorkout(workout: Workout) {
     update((s) => commitCompletedWorkout(s, workout, "manualDraft"));
@@ -1289,6 +1302,35 @@ export default function Forma() {
   const detail = (w: Workout) => setPopup({ type: "detail", workout: w });
   const confirm = (title: string, text: string, action: () => void) =>
     setPopup({ type: "confirm", title, text, action, danger: true });
+  const savedEntry = hasManualEntry(state.manualDraft)
+    ? state.manualDraft
+    : null;
+  const entry = savedEntry ?? blankEntry ?? state.manualDraft;
+  function discardEntry() {
+    if (!savedEntry) return;
+    const day = new Date(
+      savedEntry.performedOn + "T12:00:00",
+    ).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    setPopup({
+      type: "confirm",
+      title: "Discard draft?",
+      text: `Only the unfinished “${savedEntry.name}” entry for ${day} will be deleted. Saved workouts stay in History.`,
+      danger: true,
+      actionLabel: "Discard draft",
+      action: () => {
+        if (current.current?.manualDraft !== savedEntry) {
+          notify("This draft changed. Review it before discarding.");
+          return;
+        }
+        update((s) => ({ ...s, manualDraft: null }));
+        if (page === "manual-workout") nav("history");
+      },
+    });
+  }
   const workoutSaveText =
     sync === "saved"
       ? "Saved"
@@ -1800,6 +1842,7 @@ export default function Forma() {
               loadDemo={loadDemo}
               editPlan={() => setPopup({ type: "weekly-plan" })}
               logWorkout={() => logWorkout()}
+              onDiscardEntry={discardEntry}
               onInsights={() => nav("progress")}
               onBodyweight={() => setPopup({ type: "measurement" })}
               onStrength={() => nav("progress", false, "strength")}
@@ -1909,6 +1952,7 @@ export default function Forma() {
               renderDetail={renderWorkoutDetail}
               start={() => start()}
               onLog={(date) => logWorkout(date)}
+              onDiscardEntry={discardEntry}
               onImport={() => setPopup({ type: "history-import" })}
               onDeleted={() => setPopup({ type: "recently-deleted" })}
               onResumeEdit={() => nav("edit-workout")}
@@ -2095,20 +2139,23 @@ export default function Forma() {
                 </p>
               );
             })()}
-          {page === "manual-workout" && state.manualDraft && (
+          {page === "manual-workout" && entry && (
             <ManualWorkout
-              saveStatus={workoutSaveStatus}
-              state={state}
+              key={entry.id}
+              saveStatus={savedEntry ? workoutSaveStatus : null}
+              state={{ ...state, manualDraft: entry }}
               exercises={exercises}
               onChange={(manualDraft) =>
-                update((s) => changeWorkoutDraft(s, "manualDraft", manualDraft))
+                updateEntry((s) =>
+                  changeWorkoutDraft(s, "manualDraft", manualDraft),
+                )
               }
               onSave={saveManualWorkout}
               onPreferences={(patch) =>
                 update((s) => updatePreferences(s, patch))
               }
               onCreateExercise={(exercise, slot) =>
-                update((s) =>
+                updateEntry((s) =>
                   createSessionExercise(s, exercise, "manual", slot),
                 )
               }
@@ -2116,16 +2163,7 @@ export default function Forma() {
                 void flush();
                 nav("history");
               }}
-              onDiscard={() =>
-                confirm(
-                  "Discard this workout entry?",
-                  "The unfinished manual entry will be removed. Your live workout, routines and saved history stay intact.",
-                  () => {
-                    update((s) => ({ ...s, manualDraft: null }));
-                    nav("history");
-                  },
-                )
-              }
+              onDiscard={discardEntry}
             />
           )}
           {page === "workout" &&
@@ -2295,9 +2333,7 @@ export default function Forma() {
               </span>
               <span>
                 <strong>
-                  {state.manualDraft
-                    ? "Continue workout entry"
-                    : "Log completed workout"}
+                  {savedEntry ? "Resume draft" : "Log completed workout"}
                 </strong>
                 <small>Record a past session.</small>
               </span>
@@ -2615,7 +2651,7 @@ export default function Forma() {
                 setPopup(null);
               }}
             >
-              Confirm
+              {popup.actionLabel ?? "Confirm"}
             </button>
           </div>
         </Modal>

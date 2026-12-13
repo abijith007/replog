@@ -85,6 +85,29 @@ export function manualExercise(
     })),
   };
 }
+function clockTime(date: Date) {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+// Older clients saved the default form as soon as the logger opened.
+export function hasManualEntry(
+  draft: AppState["manualDraft"],
+): draft is ManualDraft {
+  if (!draft) return false;
+  const opened = new Date(draft.startedAt);
+  return Boolean(
+    draft.exercises.length ||
+    draft.routineId ||
+    draft.plannedSessionId ||
+    draft.injury ||
+    draft.notes.trim() ||
+    draft.durationMinutes != null ||
+    (draft.name.trim() && draft.name.trim() !== "Workout") ||
+    draft.performedOn !== localDate(opened) ||
+    draft.finishedAt !== clockTime(opened),
+  );
+}
+
 export function createManualDraft(
   state: AppState,
   options: {
@@ -112,10 +135,7 @@ export function createManualDraft(
     startedAt: now.toISOString(),
     notes: "",
     performedOn: date,
-    finishedAt:
-      date === localDate(now)
-        ? `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
-        : "18:00",
+    finishedAt: date === localDate(now) ? clockTime(now) : "18:00",
     durationMinutes: null,
     ...(options.plannedSessionId
       ? { plannedSessionId: options.plannedSessionId }

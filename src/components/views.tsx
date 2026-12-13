@@ -1,4 +1,5 @@
 "use client";
+import { hasManualEntry } from "@/lib/manual-workouts";
 import { performanceEligible } from "@/lib/workout-context";
 import ExerciseVisual from "./exercise-visual";
 import { exercisePriority } from "@/lib/routine-priority";
@@ -114,6 +115,7 @@ export function RoutinesView({
 }) {
   const importFile = useRef<HTMLInputElement>(null);
   const cursor = useWorkoutPosition(s.draft);
+  const resumeEntry = hasManualEntry(s.manualDraft);
   const resume = workoutResumeSummary(s.draft, exercises, cursor.position);
   const [tools, setTools] = useState(false);
   const order = rotationOrder(s.routines, planningFor(s));
@@ -309,16 +311,14 @@ export function RoutinesView({
         <button
           className="btn secondary"
           onClick={onLog}
-          aria-label={
-            s.manualDraft ? "Continue workout entry" : "Log completed workout"
-          }
+          aria-label={resumeEntry ? "Resume draft" : "Log completed workout"}
         >
-          <Plus size={16} />
+          {resumeEntry ? <Pencil size={16} /> : <Plus size={16} />}
           <span className="launcher-label-full">
-            {s.manualDraft ? "Continue workout entry" : "Log completed workout"}
+            {resumeEntry ? "Resume draft" : "Log completed workout"}
           </span>
           <span className="launcher-label-short" aria-hidden="true">
-            {s.manualDraft ? "Continue workout" : "Log completed"}
+            {resumeEntry ? "Resume draft" : "Log completed"}
           </span>
         </button>
       </div>
