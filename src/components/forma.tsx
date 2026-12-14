@@ -1844,8 +1844,11 @@ export default function Forma() {
               logWorkout={() => logWorkout()}
               onDiscardEntry={discardEntry}
               onInsights={() => nav("progress")}
-              onBodyweight={() => setPopup({ type: "measurement" })}
-              onStrength={() => nav("progress", false, "strength")}
+              onBodyweight={(history) => setPopup({ type: "measurement", history })}
+              onStrength={() => {
+                scrollPositions.current.progress = 0;
+                nav("progress", false, "strength");
+              }}
               onSteps={(view) => setPopup({ type: "steps", view })}
             />
           )}

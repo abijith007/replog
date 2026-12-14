@@ -3,17 +3,14 @@ import ManualEntryActions from "./manual-entry-actions";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
-  Footprints,
-  Scale,
   CalendarDays,
   Check,
   ChevronRight,
   Flag,
-  Plus,
   Play,
 } from "lucide-react";
 import type { AppState, Exercise, Workout } from "@/lib/model";
-import { getBodyweightUnit, getReportUnit, unitLabel } from "@/lib/units";
+import { getReportUnit } from "@/lib/units";
 import {
   localDate,
   toDisplay,
@@ -22,7 +19,7 @@ import {
   workSets,
 } from "@/lib/training";
 import { performanceEligible } from "@/lib/workout-context";
-import PairedTrend from "./paired-trend";
+import HomeTrends from "./home-trends";
 import { nextPlannedSession, planningFor } from "@/lib/planning";
 import { todayWorkoutSummary } from "@/lib/today-workout";
 import { homeTrainingFocus } from "@/lib/home-training-focus";
@@ -30,12 +27,9 @@ import {
   muscleExerciseLogs,
   weeklyMuscleAnalysis,
 } from "@/lib/training-overview";
-import { overallBodyweightStrength } from "@/lib/overall-strength";
-import { stepSummary } from "@/lib/steps";
 import type { User } from "./auth-screen";
 import type { Muscle } from "./muscle-figure";
 import MuscleLogDetails from "./muscle-log-details";
-import WorkoutHighlight from "./workout-highlight";
 import HomeSections from "./home-sections";
 import InjuryRecovery from "./injury-recovery";
 import { useWorkoutPosition } from "./use-workout-position";
@@ -122,11 +116,19 @@ export default function Dashboard({
   logWorkout: () => void;
   onInsights: () => void;
   onSteps: (view?: "log" | "trends") => void;
-  onBodyweight: () => void;
+  onBodyweight: (history?: boolean) => void;
   onStrength: () => void;
   onUpdate: (fn: (state: AppState) => AppState) => void;
 }) {
   const [now, setNow] = useState(() => new Date());
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1120px)");
+    const sync = () => setWide(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const [muscleOverview, setMuscleOverview] = useState(false);
   const [selectedMuscle, setSelectedMuscle] = useState<Muscle | "">("");
   useEffect(() => {
@@ -154,13 +156,7 @@ export default function Dashboard({
   const next = s.draft
     ? s.routines.find((r) => r.id === s.draft!.routineId)
     : (nextSession?.routine ?? s.routines[0]);
-  const steps = stepSummary(s, todayDate),
-    reportUnit = getReportUnit(s.settings),
-    weightUnit = getBodyweightUnit(s.settings);
-  const strength = useMemo(
-    () => overallBodyweightStrength(s, exercises, 28, now),
-    [s, exercises, now],
-  );
+  const reportUnit = getReportUnit(s.settings);
   const analysis = useMemo(
     () => weeklyMuscleAnalysis(s, exercises, now),
     [s, exercises, now],
@@ -183,7 +179,11 @@ export default function Dashboard({
   const recent = [...s.workouts]
     .filter((w) => localDate(w.startedAt) <= todayDate)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-    .slice(0, 2);
+    .filter(
+      (w, _, history) =>
+        !wide || history.length === 1 || w.id !== today?.latest.id,
+    )
+    .slice(0, wide ? 3 : 2);
   const goal = s.settings.weeklyGoal;
   const shortDate = (date: string) =>
     new Date(date + "T12:00:00").toLocaleDateString(undefined, {
@@ -283,97 +283,92 @@ export default function Dashboard({
         }
         featured={
           <div className="dashboard-top" data-active-session={!!s.draft}>
-            <section
-              className={`hero session-card${today ? " completed-session-card" : ""}`}
-              aria-label={
-                today
-                  ? "Today's workout summary"
-                  : s.draft
-                    ? "Workout in progress"
-                    : "Next session"
-              }
-            >
-              <div className="session-card-copy">
-                <span className="session-card-label">
-                  {today
-                    ? today.sessions.length > 1
-                      ? `${today.sessions.length} workouts today`
-                      : today.latest.injury?.cutShort
-                        ? "Today’s workout · Cut short"
-                        : "Today’s workout · Completed"
-                    : s.draft
+            {today ? (
+              <section
+                className="home-recap"
+                aria-label="Today's workout summary"
+              >
+                <button
+                  onClick={() => detail(today.latest)}
+                  aria-label={
+                    today.sessions.length === 1
+                      ? "View workout"
+                      : "View latest workout"
+                  }
+                >
+                  <span
+                    className="recap-status"
+                    data-flag={!!today.latest.injury}
+                    aria-hidden="true"
+                  >
+                    {today.latest.injury ? (
+                      <Flag size={17} />
+                    ) : (
+                      <Check size={19} />
+                    )}
+                  </span>
+                  <span className="recap-copy">
+                    <span className="recap-title">
+                      <strong>
+                        {today.sessions.length === 1
+                          ? today.latest.name
+                          : `${today.sessions.length} workouts today`}
+                      </strong>
+                      <small>
+                        {today.latest.injury?.cutShort
+                          ? "Cut short"
+                          : today.latest.injury
+                            ? "Pain noted"
+                            : "Completed"}
+                      </small>
+                    </span>
+                    <span className="recap-metrics">
+                      <span>
+                        {today.exercises}{" "}
+                        {today.exercises === 1 ? "exercise" : "exercises"}
+                      </span>
+                      <span>
+                        {today.sets} {today.sets === 1 ? "set" : "sets"}
+                      </span>
+                      {today.duration !== null && (
+                        <span>{Math.round(today.duration / 60)} min</span>
+                      )}
+                      {today.cardioMinutes > 0 && (
+                        <span>{num(today.cardioMinutes, 1)} min cardio</span>
+                      )}
+                    </span>
+                  </span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </section>
+            ) : (
+              <section
+                className="hero session-card"
+                aria-label={s.draft ? "Workout in progress" : "Next session"}
+              >
+                <div className="session-card-copy">
+                  <span className="session-card-label">
+                    {s.draft
                       ? "Workout in progress"
                       : rotating
                         ? "Next in rotation"
                         : "Next session"}
-                </span>
-                <div className="completed-session-heading">
-                  {today && (
-                    <span className="session-card-icon" aria-hidden="true">
-                      {today.latest.injury ? (
-                        <Flag size={18} />
-                      ) : (
-                        <Check size={20} />
-                      )}
-                    </span>
-                  )}
-                  <h2>
-                    {today
-                      ? today.sessions.length === 1
-                        ? today.latest.name
-                        : "Today’s training"
-                      : (s.draft?.name ?? next?.name ?? "Freestyle workout")}
-                  </h2>
-                  {today && (
-                    <div className="completed-title-actions">
-                      <button
-                        className="btn lime compact-view-workout"
-                        aria-label={
-                          today.sessions.length === 1
-                            ? "View workout"
-                            : "View latest workout"
-                        }
-                        onClick={() => detail(today.latest)}
-                      >
-                        {today.sessions.length === 1
-                          ? "View workout"
-                          : "View latest"}
-                        <ChevronRight size={14} />
-                      </button>
-                    </div>
-                  )}
-                </div>
-                {today ? (
-                  <div className="today-workout-metrics">
-                    <span>{today.exercises} exercises</span>
-                    <span>{today.sets} sets</span>
-                    {today.duration !== null && (
-                      <span>{Math.round(today.duration / 60)} min</span>
-                    )}
-                    {today.cardioMinutes > 0 && (
-                      <span>{num(today.cardioMinutes, 1)} min cardio</span>
-                    )}
+                  </span>
+                  <div className="completed-session-heading">
+                    <h2>
+                      {s.draft?.name ?? next?.name ?? "Freestyle workout"}
+                    </h2>
                   </div>
-                ) : (
                   <p>
                     {s.draft
                       ? resume
                         ? `${resume.label} · ${resume.completed}/${resume.total} sets logged`
                         : `${s.draft.exercises.length} exercises · saved as you log`
-                      : `${next?.exercises.length ? `${next.exercises.length} exercises · ${next.exercises.reduce((n, e) => n + e.sets, 0)} sets` : "Choose exercises when you start"}`}
+                      : next?.exercises.length
+                        ? `${next.exercises.length} exercises · ${next.exercises.reduce((n, e) => n + e.sets, 0)} sets`
+                        : "Choose exercises when you start"}
                   </p>
-                )}
-                {today && (
-                  <WorkoutHighlight
-                    compact
-                    workout={today.latest}
-                    history={s.workouts}
-                    exercises={exercises}
-                    unit={reportUnit}
-                  />
-                )}
-              </div>
-              {!today && (
+                </div>
                 <button
                   className={`btn lime${s.draft ? " resume-banner" : ""}`}
                   aria-label={s.draft ? "Resume workout" : "Start workout"}
@@ -390,29 +385,29 @@ export default function Dashboard({
                     {s.draft ? "Resume" : "Start"}
                   </span>
                 </button>
-              )}
-              {s.draft && !today && resume && (
-                <div
-                  className="home-session-set-visual"
-                  aria-label={`${resume.completed} of ${resume.total} sets logged`}
-                >
-                  <div aria-hidden="true">
-                    {s.draft.exercises.map((entry) => (
-                      <span key={entry.exerciseId}>
-                        <i
-                          style={{
-                            width: `${(entry.sets.filter((row) => row.done).length / Math.max(1, entry.sets.length)) * 100}%`,
-                          }}
-                        />
-                      </span>
-                    ))}
+                {s.draft && resume && (
+                  <div
+                    className="home-session-set-visual"
+                    aria-label={`${resume.completed} of ${resume.total} sets logged`}
+                  >
+                    <div aria-hidden="true">
+                      {s.draft.exercises.map((entry) => (
+                        <span key={entry.exerciseId}>
+                          <i
+                            style={{
+                              width: `${(entry.sets.filter((row) => row.done).length / Math.max(1, entry.sets.length)) * 100}%`,
+                            }}
+                          />
+                        </span>
+                      ))}
+                    </div>
+                    <small>
+                      {resume.completed}/{resume.total} sets
+                    </small>
                   </div>
-                  <small>
-                    {resume.completed}/{resume.total} sets
-                  </small>
-                </div>
-              )}
-            </section>
+                )}
+              </section>
+            )}
             {today && (s.draft || today.sessions.length > 1) && (
               <div className="home-completed-next">
                 {today.sessions.length > 1 && (
@@ -442,60 +437,14 @@ export default function Dashboard({
             id: "metrics",
             title: "At a glance",
             content: (
-              <div className="pt-stack">
-                <section className="pt-quick" aria-label="At a glance">
-                  <button
-                    onClick={() => onSteps("log")}
-                    aria-label={
-                      steps.today === null
-                        ? "Log today’s steps"
-                        : "Edit today’s steps"
-                    }
-                  >
-                    <Footprints size={18} />
-                    <span>
-                      Steps
-                      <strong>
-                        {steps.today === null ? "—" : num(steps.today)}
-                      </strong>
-                      <small className="metric-context">
-                        Goal {num(steps.goal)}
-                      </small>
-                    </span>
-                    <Plus size={16} />
-                  </button>
-                  <button onClick={onBodyweight} aria-label="Log weight">
-                    <Scale size={18} />
-                    <span>
-                      Weight
-                      <strong>
-                        {strength.latest ? (
-                          <>
-                            {num(
-                              toDisplay(strength.latest.weight, weightUnit),
-                              1,
-                            )}{" "}
-                            <small>{unitLabel(weightUnit)}</small>
-                          </>
-                        ) : (
-                          "—"
-                        )}
-                      </strong>
-                      <small className="metric-context">
-                        {strength.average === null
-                          ? "Log weight"
-                          : `7-day avg ${num(toDisplay(strength.average, weightUnit), 1)}`}
-                      </small>
-                    </span>
-                    <Plus size={16} />
-                  </button>
-                </section>
-                <PairedTrend
-                  state={s}
-                  exercises={exercises}
-                  onOpen={onStrength}
-                />
-              </div>
+              <HomeTrends
+                state={s}
+                exercises={exercises}
+                now={now}
+                onSteps={() => onSteps("log")}
+                onBodyweight={onBodyweight}
+                onStrength={onStrength}
+              />
             ),
           },
           {
@@ -630,7 +579,7 @@ export default function Dashboard({
           {
             id: "recent",
             title: "Recent workouts",
-            collapsed: true,
+            collapsed: !wide,
             content: (
               <section className="home-panel home-recent-panel">
                 <div className="home-panel-heading">
