@@ -82,7 +82,7 @@ export default function HomeSections({
     );
   };
   const splitDefault = compact && Boolean(featured) && !preferences.order.length;
-  const weeklyPanels = new Set(["calendar","insight"]);
+  const weeklyPanels = new Set(["calendar","recent"]);
   const sectionList = (
     <div className="home-section-list" data-default-order={Boolean(splitDefault)}>
       {splitDefault ? (
@@ -90,10 +90,10 @@ export default function HomeSections({
           <div className="home-section-column">
             {featured}
             {orderedItems.filter((item) => !weeklyPanels.has(item.id)).map(renderItem)}
+            {desktopSupplement}
           </div>
           <div className="home-section-column">
             {orderedItems.filter((item) => weeklyPanels.has(item.id)).map(renderItem)}
-            {desktopSupplement}
           </div>
         </>
       ) : (

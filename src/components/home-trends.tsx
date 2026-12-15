@@ -191,7 +191,7 @@ export default function HomeTrends({
         <button className="relative-row" onClick={onStrength}>
           <Scale size={16} />
           <span>Relative strength</span>
-          <small>{span} weeks</small>
+          <span className="sr-only">{span} weeks</span>
           <strong>{signed(trend.relative, "%")}</strong>
           <ChevronRight size={16} />
         </button>

@@ -5,12 +5,14 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronRight,
+  Repeat2,
   Flag,
   Play,
 } from "lucide-react";
 import type { AppState, Exercise, Workout } from "@/lib/model";
-import { getReportUnit } from "@/lib/units";
+import { getReportUnit, unitLabel } from "@/lib/units";
 import {
   localDate,
   toDisplay,
@@ -19,6 +21,7 @@ import {
   workSets,
 } from "@/lib/training";
 import { performanceEligible } from "@/lib/workout-context";
+import { RecordBadge } from "./finish-recap";
 import HomeTrends from "./home-trends";
 import { nextPlannedSession, planningFor } from "@/lib/planning";
 import { todayWorkoutSummary } from "@/lib/today-workout";
@@ -26,6 +29,7 @@ import { homeTrainingFocus } from "@/lib/home-training-focus";
 import {
   muscleExerciseLogs,
   weeklyMuscleAnalysis,
+  workoutRecords,
 } from "@/lib/training-overview";
 import type { User } from "./auth-screen";
 import type { Muscle } from "./muscle-figure";
@@ -121,14 +125,7 @@ export default function Dashboard({
   onUpdate: (fn: (state: AppState) => AppState) => void;
 }) {
   const [now, setNow] = useState(() => new Date());
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 1120px)");
-    const sync = () => setWide(media.matches);
-    sync();
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, []);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [muscleOverview, setMuscleOverview] = useState(false);
   const [selectedMuscle, setSelectedMuscle] = useState<Muscle | "">("");
   useEffect(() => {
@@ -179,11 +176,9 @@ export default function Dashboard({
   const recent = [...s.workouts]
     .filter((w) => localDate(w.startedAt) <= todayDate)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-    .filter(
-      (w, _, history) =>
-        !wide || history.length === 1 || w.id !== today?.latest.id,
-    )
-    .slice(0, wide ? 3 : 2);
+    .filter((w) => w.id !== today?.latest.id)
+    .slice(0, 2);
+  const recordCount = (w: Workout) => workoutRecords(w, s.workouts).length;
   const goal = s.settings.weeklyGoal;
   const shortDate = (date: string) =>
     new Date(date + "T12:00:00").toLocaleDateString(undefined, {
@@ -338,7 +333,12 @@ export default function Dashboard({
                       )}
                     </span>
                   </span>
-                  <ChevronRight size={18} aria-hidden="true" />
+                  <span className="home-recap-end">
+                    {today.sessions.length === 1 && (
+                      <RecordBadge count={recordCount(today.latest)} />
+                    )}
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </span>
                 </button>
               </section>
             ) : (
@@ -450,7 +450,25 @@ export default function Dashboard({
           {
             id: "insight",
             title: "Next-session focus",
-            content: renderFocus(),
+            content:
+              rotating && nextSession && !s.draft && focus.kind !== "review" ? (
+                <button
+                  className="home-rotation"
+                  onClick={() => nav("routines")}
+                >
+                  <Repeat2 size={18} />
+                  <span>
+                    <strong>{nextSession.routine.name}</strong>
+                    <small>
+                      Next in rotation · {nextSession.routine.exercises.length}{" "}
+                      exercises
+                    </small>
+                  </span>
+                  <ChevronRight size={16} />
+                </button>
+              ) : (
+                renderFocus()
+              ),
           },
           {
             id: "calendar",
@@ -460,18 +478,32 @@ export default function Dashboard({
                 className="home-panel home-week-overview"
                 aria-label="Weekly overview"
               >
+                <button
+                  className="home-week-toggle"
+                  aria-label="Weekly calendar"
+                  aria-expanded={calendarOpen}
+                  onClick={() => setCalendarOpen(!calendarOpen)}
+                >
+                  <strong>This week</strong>
+                  <span>
+                    {shortDate(weekDates[0])} – {shortDate(weekDates[6])}
+                    {calendarOpen ? (
+                      <ChevronDown size={15} />
+                    ) : (
+                      <ChevronRight size={15} />
+                    )}
+                  </span>
+                </button>
                 <div className="home-week-visuals">
                   <button
                     className="home-week-goal"
                     onClick={editPlan}
                     title="Edit weekly plan"
                   >
-                    <span>
-                      Weekly goal <ChevronRight size={13} />
-                    </span>
+                    <span>Weekly goal</span>
                     <strong>
                       {weekly.length}
-                      <small> / {goal}</small>
+                      <small>/{goal}</small>
                     </strong>
                     <svg
                       className="home-goal-ring"
@@ -497,7 +529,7 @@ export default function Dashboard({
                     <small>
                       {weekly.length >= goal
                         ? "Goal reached"
-                        : `${goal - weekly.length} to your goal`}
+                        : `${goal - weekly.length} to go`}
                     </small>
                   </button>
                   <button
@@ -512,74 +544,72 @@ export default function Dashboard({
                         interactive={false}
                       />
                     </span>
-                    <span>
+                    <span className="home-muscle-count">
                       <strong>
                         {trained}/{analysis.muscles.length} groups
                       </strong>
-                      <small>
-                        Muscles this week <ChevronRight size={12} />
-                      </small>
+                      <small>Muscles this week</small>
                     </span>
+                    <ChevronRight size={15} aria-hidden="true" />
                   </button>
                 </div>
-                <nav
-                  className="home-week-strip"
-                  aria-label="This week's training days"
-                >
-                  {weekDates.map((date) => {
-                    const count = weekly.filter(
-                      (w) => localDate(w.startedAt) === date,
-                    ).length;
-                    const planned =
-                      !rotating && count === 0 && nextSession?.date === date;
-                    const dayDate = new Date(date + "T12:00:00");
-                    const weekday = dayDate.toLocaleDateString(undefined, {
-                      weekday: "short",
-                    });
-                    return (
-                      <button
-                        key={date}
-                        aria-current={date === todayDate ? "date" : undefined}
-                        onClick={() => day(date)}
-                      >
-                        <span>{weekday}</span>{" "}
-                        <strong data-done={count > 0}>
-                          {count ? <Check size={15} /> : dayDate.getDate()}
-                        </strong>
-                        <span className="sr-only">
-                          {count ? dayDate.getDate() : ""}
-                        </span>
-                        <span className="sr-only">
-                          {` · ${count} ${count === 1 ? "workout" : "workouts"}${planned ? ` · ${nextSession.routine.name} planned` : ""} · Open calendar day`}
-                        </span>
-                        <i
-                          aria-hidden="true"
-                          data-trained={count > 0}
-                          data-next-planned={planned}
+                {!calendarOpen && (
+                  <nav
+                    className="home-week-strip"
+                    aria-label="This week's training days"
+                  >
+                    {weekDates.map((date) => {
+                      const count = weekly.filter(
+                        (w) => localDate(w.startedAt) === date,
+                      ).length;
+                      const planned =
+                        !rotating && count === 0 && nextSession?.date === date;
+                      const dayDate = new Date(date + "T12:00:00");
+                      const weekday = dayDate.toLocaleDateString(undefined, {
+                        weekday: "short",
+                      });
+                      return (
+                        <button
+                          key={date}
+                          aria-current={date === todayDate ? "date" : undefined}
+                          onClick={() => day(date)}
                         >
-                          {count > 1 ? count : ""}
-                        </i>
-                      </button>
-                    );
-                  })}
-                </nav>
-                <details className="home-calendar-details">
-                  <summary>Weekly calendar</summary>
-                  <TrainingCalendar
-                    compact
-                    state={s}
-                    day={day}
-                    onEdit={editPlan}
-                    now={now}
-                  />
-                </details>
+                          <span>{weekday}</span>{" "}
+                          <strong data-done={count > 0}>
+                            {dayDate.getDate()}
+                          </strong>
+                          <span className="sr-only">
+                            {` · ${count} ${count === 1 ? "workout" : "workouts"}${planned ? ` · ${nextSession.routine.name} planned` : ""} · Open calendar day`}
+                          </span>
+                          <i
+                            aria-hidden="true"
+                            data-trained={count > 0}
+                            data-next-planned={planned}
+                          >
+                            {count > 1 ? count : ""}
+                          </i>
+                        </button>
+                      );
+                    })}
+                  </nav>
+                )}
+                {calendarOpen && (
+                  <div className="home-calendar-details">
+                    <TrainingCalendar
+                      compact
+                      state={s}
+                      day={day}
+                      onEdit={editPlan}
+                      now={now}
+                    />
+                  </div>
+                )}
               </section>
             ),
           },
           {
             id: "recent",
             title: "Recent workouts",
-            collapsed: !wide,
             content: (
               <section className="home-panel home-recent-panel">
                 <div className="home-panel-heading">
@@ -600,7 +630,9 @@ export default function Dashboard({
                           })}
                         </span>
                         <span className="home-recent-copy">
-                          <strong>{w.name}</strong>
+                          <strong>
+                            {w.name} <RecordBadge count={recordCount(w)} />
+                          </strong>
                           <small>
                             {w.injury?.cutShort
                               ? "Cut short · "
@@ -614,6 +646,12 @@ export default function Dashboard({
                             {w.sample ? " · Sample" : ""}
                           </small>
                         </span>
+                        {volume(w) > 0 && (
+                          <small className="home-recent-load">
+                            {num(toDisplay(volume(w), reportUnit))}{" "}
+                            {unitLabel(reportUnit)}
+                          </small>
+                        )}
                         <ChevronRight size={16} />
                       </button>
                     ))}
@@ -630,7 +668,10 @@ export default function Dashboard({
               </section>
             ),
           },
-        ].filter((item) => item.id !== "insight" || Boolean(today))}
+        ].filter((item) => {
+          if (item.id === "recent" && today && !recent.length) return false;
+          return item.id !== "insight" || Boolean(today);
+        })}
       />
       {(selectedMuscle || muscleOverview) && (
         <Modal

@@ -214,7 +214,7 @@ type Popup =
   | { type: "steps"; view?: "log" | "trends"; history?: boolean }
   | { type: "device-signout"; copies: LocalProfile[] }
   | { type: "search" }
-  | { type: "summary"; workout: Workout }
+  | { type: "summary"; workout: Workout; fromHome?: boolean }
   | null;
 const navigation = [
   { id: "overview", name: "Home", icon: Home },
@@ -1837,7 +1837,7 @@ export default function Forma() {
               exercises={exercises}
               start={start}
               nav={nav}
-              detail={detail}
+              detail={(workout) => setPopup({ type: "summary", workout, fromHome: true })}
               day={(date) => setPopup({ type: "day", date })}
               loadDemo={loadDemo}
               editPlan={() => setPopup({ type: "weekly-plan" })}
@@ -2734,16 +2734,20 @@ export default function Forma() {
       )}
       {popup?.type === "summary" && (
         <Modal
-          title="Workout saved"
+          title={popup.fromHome ? "Workout recap" : "Workout saved"}
           className="finish-recap-modal"
+          footer={
+            <div className="finish-recap-actions">
+              <button className="text-btn" onClick={() => setPopup(null)}>Done</button>
+              <button className="btn primary" onClick={() => detail(popup.workout)}>View workout</button>
+            </div>
+          }
           onClose={() => setPopup(null)}
         >
           <FinishRecap
             workout={popup.workout}
             state={state}
             exercises={exercises}
-            onView={() => detail(popup.workout)}
-            onClose={() => setPopup(null)}
           />
           <details className="finish-recap-more">
             <summary>More options</summary>
